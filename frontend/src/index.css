@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+/* Our design choices in one place. Each one becomes a Tailwind class:
+   --color-ink gives us text-ink, bg-ink, border-ink and so on. */
+@theme {
+  --font-sans: "Schibsted Grotesk", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --color-ink: #14323a;
+  --color-muted: #526b73;
+  --color-line: #d3dfdf;
+  --color-mist: #eff5f4;
+  --color-teal: #0b6b6b;
+  --color-teal-dark: #084f4f;
+  --color-alert: #a5341f;
+
+  /* Highlighter colours that link English words to parts of the SQL. */
+  --color-mark-yellow: #ffdf85;
+  --color-mark-green: #b4e6cb;
+  --color-mark-coral: #ffc7b5;
+}
+
+@layer base {
+  body {
+    @apply bg-white font-sans text-ink antialiased;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-teal);
+    outline-offset: 2px;
+  }
+}

@@ -41,7 +41,7 @@ def validate_sql(sql: str, allowed_tables: set[str]) -> str:
 
     # Rebuild the SQL from the tree we checked, so that what runs is exactly
     # what was validated. Comments are dropped.
-    return query.sql(dialect="postgres", comments=False)
+    return query.sql(dialect="postgres", comments=False, pretty=True)
 
 
 def _parse_single_query(sql: str) -> exp.Query:
