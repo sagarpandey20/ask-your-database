@@ -6,6 +6,8 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import OperationalError
 
+from app.llm_client import LLMError
+from app.query_service import QuestionError
 from app.routes import router
 
 logger = logging.getLogger("uvicorn.error")
@@ -26,3 +28,16 @@ def handle_database_error(request: Request, error: OperationalError) -> JSONResp
         status_code=503,
         content={"detail": "The database is not available. Please try again shortly."},
     )
+
+
+@app.exception_handler(LLMError)
+def handle_llm_error(request: Request, error: LLMError) -> JSONResponse:
+    """The AI provider is slow, busy or misconfigured."""
+    logger.error("LLM error: %r", error.__cause__ or error)
+    return JSONResponse(status_code=503, content={"detail": str(error)})
+
+
+@app.exception_handler(QuestionError)
+def handle_question_error(request: Request, error: QuestionError) -> JSONResponse:
+    """We understood the request, but could not answer this question."""
+    return JSONResponse(status_code=422, content={"detail": str(error)})

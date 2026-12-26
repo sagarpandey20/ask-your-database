@@ -5,14 +5,20 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Path
 from sqlalchemy import Engine
 
-from app import schema_service
-from app.api_models import DatabaseSchema, HealthResponse, TableInfo
+from app import query_service, schema_service
+from app.api_models import (
+    DatabaseSchema, HealthResponse, QueryRequest, QueryResponse, TableInfo,
+)
+from app.config import Settings, get_settings
 from app.database import check_connection, get_engine
+from app.llm_client import LLMClient, get_llm_client
 
 router = APIRouter(prefix="/api")
 
 # FastAPI calls get_engine() and passes the result to each endpoint.
 EngineDependency = Annotated[Engine, Depends(get_engine)]
+LLMDependency = Annotated[LLMClient, Depends(get_llm_client)]
+SettingsDependency = Annotated[Settings, Depends(get_settings)]
 
 # Only simple lowercase names are accepted. Anything else gets a 422 error.
 TableName = Annotated[str, Path(pattern=r"^[a-z_][a-z0-9_]*$", max_length=63)]
@@ -38,3 +44,14 @@ def read_table(table_name: TableName, engine: EngineDependency) -> TableInfo:
     if table is None:
         raise HTTPException(status_code=404, detail=f"Table '{table_name}' was not found.")
     return table
+
+
+@router.post("/query")
+def ask_question(
+    request: QueryRequest,
+    engine: EngineDependency,
+    llm: LLMDependency,
+    settings: SettingsDependency,
+) -> QueryResponse:
+    """Turn an English question into SQL, run it safely and explain the result."""
+    return query_service.answer_question(request.question, engine, llm, settings)

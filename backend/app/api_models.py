@@ -1,6 +1,12 @@
-"""The shape of the JSON that the API returns."""
+"""The shape of the JSON that the API receives and returns."""
 
-from pydantic import BaseModel
+from typing import Annotated, Any
+
+from pydantic import BaseModel, StringConstraints
+
+Question = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)
+]
 
 
 class HealthResponse(BaseModel):
@@ -27,7 +33,24 @@ class TableInfo(BaseModel):
     description: str | None = None
     columns: list[ColumnInfo]
     foreign_keys: list[ForeignKeyInfo]
+    rules: list[str] = []  # CHECK constraints, such as the allowed status values.
 
 
 class DatabaseSchema(BaseModel):
     tables: list[TableInfo]
+
+
+class QueryRequest(BaseModel):
+    question: Question
+
+
+class QueryResponse(BaseModel):
+    question: str
+    sql: str
+    columns: list[str]
+    rows: list[list[Any]]
+    row_count: int
+    truncated: bool  # True if the query had more rows than we return.
+    explanation: str | None
+    execution_ms: float
+    attempts: int

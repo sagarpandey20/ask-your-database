@@ -25,6 +25,17 @@ class Settings(BaseSettings):
     readonly_user: str
     readonly_password: SecretStr
 
+    # Any provider that supports the OpenAI chat format works: change these in .env.
+    llm_api_key: SecretStr
+    llm_base_url: str
+    llm_model: str
+    llm_timeout_seconds: float = 30
+    llm_reasoning_effort: str = "low"  # Lower is faster.
+
+    max_rows: int = 200
+    # If False, query results never leave this server and no explanation is written.
+    share_results_with_llm: bool = True
+
     @property
     def database_url(self) -> URL:
         return URL.create(

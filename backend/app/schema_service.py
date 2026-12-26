@@ -49,9 +49,15 @@ def _read_table(inspector: Inspector, table_name: str) -> TableInfo:
         for column, target in zip(key["constrained_columns"], key["referred_columns"])
     ]
 
+    rules = [
+        check["sqltext"]
+        for check in inspector.get_check_constraints(table_name, schema=SCHEMA_NAME)
+    ]
+
     return TableInfo(
         name=table_name,
         description=inspector.get_table_comment(table_name, schema=SCHEMA_NAME)["text"],
         columns=columns,
         foreign_keys=foreign_keys,
+        rules=rules,
     )
