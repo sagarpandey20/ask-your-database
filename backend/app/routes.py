@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path
+from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from sqlalchemy import Engine
 
 from app import query_service, schema_service
@@ -12,6 +12,7 @@ from app.api_models import (
 from app.config import Settings, get_settings
 from app.database import check_connection, get_engine
 from app.llm_client import LLMClient, get_llm_client
+from app.rate_limiter import RateLimiter, get_rate_limiter
 
 router = APIRouter(prefix="/api")
 
@@ -19,9 +20,22 @@ router = APIRouter(prefix="/api")
 EngineDependency = Annotated[Engine, Depends(get_engine)]
 LLMDependency = Annotated[LLMClient, Depends(get_llm_client)]
 SettingsDependency = Annotated[Settings, Depends(get_settings)]
+RateLimiterDependency = Annotated[RateLimiter, Depends(get_rate_limiter)]
 
 # Only simple lowercase names are accepted. Anything else gets a 422 error.
 TableName = Annotated[str, Path(pattern=r"^[a-z_][a-z0-9_]*$", max_length=63)]
+
+
+def limit_questions(request: Request, limiter: RateLimiterDependency) -> None:
+    """Stop one visitor from using up the free AI quota."""
+    visitor = request.client.host if request.client else "unknown"
+    wait_seconds = limiter.check(visitor)
+    if wait_seconds:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Too many questions. Please wait {wait_seconds} seconds.",
+            headers={"Retry-After": str(wait_seconds)},
+        )
 
 
 @router.get("/health")
@@ -46,7 +60,7 @@ def read_table(table_name: TableName, engine: EngineDependency) -> TableInfo:
     return table
 
 
-@router.post("/query")
+@router.post("/query", dependencies=[Depends(limit_questions)])
 def ask_question(
     request: QueryRequest,
     engine: EngineDependency,

@@ -15,6 +15,7 @@ from app.llm_client import LLMError, get_llm_client
 from app.main import app
 from app.query_runner import QueryTimeoutError, run_query
 from app.query_service import MAX_ATTEMPTS
+from app.rate_limiter import RateLimiter, get_rate_limiter
 
 GOOD_SQL = "SELECT name, price FROM products ORDER BY price DESC LIMIT 3"
 
@@ -37,6 +38,8 @@ class FakeLLM:
 @pytest.fixture
 def ask() -> Iterator[Callable]:
     client = TestClient(app)
+    # A high limit, so that running many tests quickly is not blocked.
+    app.dependency_overrides[get_rate_limiter] = lambda: RateLimiter(1000)
 
     def _ask(llm: FakeLLM, question: str = "What are the most expensive products?"):
         app.dependency_overrides[get_llm_client] = lambda: llm

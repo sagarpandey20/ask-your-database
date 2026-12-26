@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     llm_reasoning_effort: str = "low"  # Lower is faster.
 
     max_rows: int = 200
+    max_questions_per_minute: int = 10  # For each visitor.
     # If False, query results never leave this server and no explanation is written.
     share_results_with_llm: bool = True
 
