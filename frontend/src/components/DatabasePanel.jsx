@@ -1,13 +1,19 @@
 import { useSchema } from "../hooks/useSchema.js";
 
 export default function DatabasePanel() {
-  const { tables, error } = useSchema();
+  const { tables, error, isWaking } = useSchema();
 
   return (
     <section>
       <h2 className="font-bold">Database</h2>
       {error && <p className="mt-2 text-alert">{error}</p>}
-      {!error && !tables && <p className="mt-2 text-muted">Connecting…</p>}
+      {!error && !tables && (
+        <p className="mt-2 text-muted">
+          {isWaking
+            ? "The server is waking up after a quiet period. This can take a minute."
+            : "Connecting…"}
+        </p>
+      )}
       {tables && (
         <>
           <p className="mt-2 text-muted">

@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     postgres_host: str = "127.0.0.1"
     postgres_port: int = 5432
     postgres_db: str
+    postgres_sslmode: str = "prefer"  # Use "require" for a database on the internet.
     readonly_user: str
     readonly_password: SecretStr
 
@@ -34,6 +35,7 @@ class Settings(BaseSettings):
 
     max_rows: int = 200
     max_questions_per_minute: int = 10  # For each visitor.
+    max_total_questions_per_minute: int = 30  # For all visitors together.
     # If False, query results never leave this server and no explanation is written.
     share_results_with_llm: bool = True
 
@@ -46,6 +48,7 @@ class Settings(BaseSettings):
             host=self.postgres_host,
             port=self.postgres_port,
             database=self.postgres_db,
+            query={"sslmode": self.postgres_sslmode},
         )
 
 

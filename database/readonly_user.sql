@@ -10,9 +10,9 @@ WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ayd_readonly')
 \gexec
 
 -- The password comes from .env and is never written in this file.
-ALTER ROLE ayd_readonly WITH
-    LOGIN PASSWORD :'readonly_password'
-    NOSUPERUSER NOCREATEDB NOCREATEROLE;
+-- New roles cannot create databases or roles and are never superusers, so there
+-- is no need to say so. (Hosted databases reject NOSUPERUSER from normal users.)
+ALTER ROLE ayd_readonly WITH LOGIN PASSWORD :'readonly_password';
 
 -- Extra safety defaults: read-only transactions and a 5-second limit per query.
 ALTER ROLE ayd_readonly SET default_transaction_read_only = on;

@@ -1,0 +1,33 @@
+# Tells Render how to run the backend. Values marked "sync: false" are secret or
+# personal: Render asks for them once, and they are never stored in this file.
+services:
+  - type: web
+    name: ask-your-database-api
+    runtime: python
+    plan: free
+    region: singapore
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt -c constraints.txt
+    # The host's proxy passes on the visitor's address, which the rate limit needs.
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips "*"
+    healthCheckPath: /api/live
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.7
+      - key: POSTGRES_HOST
+        sync: false
+      - key: POSTGRES_DB
+        value: neondb
+      - key: POSTGRES_SSLMODE
+        value: require
+      - key: READONLY_USER
+        value: ayd_readonly
+      - key: READONLY_PASSWORD
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_BASE_URL
+        value: https://generativelanguage.googleapis.com/v1beta/openai/
+      - key: LLM_MODEL
+        value: gemini-3.5-flash-lite

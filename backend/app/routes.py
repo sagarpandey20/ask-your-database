@@ -39,6 +39,16 @@ def limit_questions(request: Request, limiter: RateLimiterDependency) -> None:
         )
 
 
+@router.get("/live")
+def live() -> dict[str, str]:
+    """Check only that the server is running.
+
+    The host calls this often. It must not touch the database, because that would
+    keep the free database awake and use up its monthly hours.
+    """
+    return {"status": "ok"}
+
+
 @router.get("/health")
 def health(engine: EngineDependency) -> HealthResponse:
     """Check that the server is running and can reach the database."""

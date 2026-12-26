@@ -68,3 +68,9 @@ def test_database_failure_returns_safe_message(client: TestClient) -> None:
 
     assert response.status_code == 503
     assert "secret" not in response.text
+
+
+def test_live_check_does_not_use_the_database(client: TestClient) -> None:
+    broken_engine = create_engine("postgresql+psycopg://nobody@127.0.0.1:1/x")
+    app.dependency_overrides[get_engine] = lambda: broken_engine
+    assert client.get("/api/live").status_code == 200

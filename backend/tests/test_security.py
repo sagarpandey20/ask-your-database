@@ -106,6 +106,13 @@ def test_too_many_questions_are_blocked(client: TestClient) -> None:
     assert codes == [200, 200, 429]
 
 
+def test_everyone_together_has_a_limit() -> None:
+    limiter = RateLimiter(5, max_total=2)
+    assert limiter.check("visitor A") == 0
+    assert limiter.check("visitor B") == 0
+    assert limiter.check("visitor C") > 0
+
+
 def test_rate_limit_is_per_visitor_and_resets() -> None:
     now = 0.0
     limiter = RateLimiter(1, clock=lambda: now)

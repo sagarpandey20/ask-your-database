@@ -37,11 +37,12 @@ async function request(path, options) {
     response = await fetch(API_URL + path, options);
   } catch (error) {
     if (error.name === "AbortError") throw error; // The user pressed Cancel.
-    throw new ApiError("Could not reach the server. Check that the backend is running.");
+    throw new ApiError("Could not reach the server. Check your connection and try again.");
   }
 
   const body = await response.json().catch(() => null);
-  if (!response.ok) throw new ApiError(getErrorMessage(body));
+  // While a free server wakes up, its host can answer with a web page, not JSON.
+  if (!response.ok || body === null) throw new ApiError(getErrorMessage(body));
   return body;
 }
 
@@ -49,5 +50,5 @@ async function request(path, options) {
 function getErrorMessage(body) {
   if (typeof body?.detail === "string") return body.detail;
   if (Array.isArray(body?.detail)) return "That is too short or too long. Questions can have 3 to 500 characters.";
-  return "The server did not respond properly. Check that the backend is running.";
+  return "The server is starting or not available. Please try again in a minute.";
 }

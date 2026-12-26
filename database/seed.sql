@@ -154,7 +154,7 @@ ORDER BY order_id, attempt;
 
 COMMIT;
 
-ANALYZE;
+ANALYZE categories, customers, products, orders, order_items, payments;
 
 SELECT 'categories' AS table_name, COUNT(*) AS row_count FROM categories
 UNION ALL SELECT 'customers',   COUNT(*) FROM customers
