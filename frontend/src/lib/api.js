@@ -4,17 +4,31 @@ const API_URL = import.meta.env.VITE_API_URL ?? "";
 
 export class ApiError extends Error {}
 
-export function askQuestion(question, signal) {
-  return request("/api/query", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ question }),
-    signal,
-  });
+/** previous is the answer that a follow-up refers to: { question, sql }. */
+export function askQuestion(question, previous, signal) {
+  return post("/api/query", { question, previous }, signal);
+}
+
+/** Runs edited or saved SQL. The backend checks it, and no AI is used. */
+export function runSql(question, sql, signal) {
+  return post("/api/sql", { question, sql }, signal);
+}
+
+export function getSuggestions() {
+  return post("/api/suggestions", {});
 }
 
 export function getSchema(signal) {
   return request("/api/schema", { signal });
+}
+
+function post(path, body, signal) {
+  return request(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
 }
 
 async function request(path, options) {
@@ -34,6 +48,6 @@ async function request(path, options) {
 /** Our own errors are text. FastAPI's validation errors are a list. */
 function getErrorMessage(body) {
   if (typeof body?.detail === "string") return body.detail;
-  if (Array.isArray(body?.detail)) return "Use between 3 and 500 characters in your question.";
+  if (Array.isArray(body?.detail)) return "That is too short or too long. Questions can have 3 to 500 characters.";
   return "The server did not respond properly. Check that the backend is running.";
 }

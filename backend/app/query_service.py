@@ -1,14 +1,14 @@
 """The heart of the project: question -> SQL -> validation -> result -> explanation."""
 
 import logging
-import re
+import time
 
 from sqlalchemy import Engine
 
 from app import prompts
-from app.api_models import QueryResponse
+from app.api_models import PreviousQuery, QueryResponse
 from app.config import Settings
-from app.llm_client import LLMClient, LLMError
+from app.llm_client import LLMClient, LLMError, remove_code_block
 from app.query_runner import QueryFailedError, QueryResult, QueryTimeoutError, run_query
 from app.schema_service import get_database_schema
 from app.sql_validator import UnsafeQueryError, validate_sql
@@ -18,7 +18,7 @@ logger = logging.getLogger("uvicorn.error")
 # The first try plus one correction. A limit stops endless, costly AI calls.
 MAX_ATTEMPTS = 2
 
-CODE_BLOCK = re.compile(r"```(?:\w+)?\s*(.*?)```", re.DOTALL)
+TOO_SLOW = "This took too long to answer. Try a shorter time period."
 
 
 class QuestionError(Exception):
@@ -26,15 +26,21 @@ class QuestionError(Exception):
 
 
 def answer_question(
-    question: str, engine: Engine, llm: LLMClient, settings: Settings
+    question: str,
+    engine: Engine,
+    llm: LLMClient,
+    settings: Settings,
+    previous: PreviousQuery | None = None,
 ) -> QueryResponse:
+    started = time.perf_counter()
     schema = get_database_schema(engine)
     allowed_tables = {table.name for table in schema.tables}
     instructions = prompts.build_sql_instructions(schema)
-    message = prompts.build_question_message(question)
+    question_message = prompts.build_question_message(question, previous)
+    message = question_message
 
     for attempt in range(1, MAX_ATTEMPTS + 1):
-        reply = _remove_code_block(llm.complete(instructions, message))
+        reply = remove_code_block(llm.complete(instructions, message))
 
         if reply.upper().startswith(prompts.CANNOT_ANSWER):
             reason = reply[len(prompts.CANNOT_ANSWER):].strip()
@@ -46,38 +52,64 @@ def answer_question(
             result = run_query(engine, sql, settings.max_rows)
         except (UnsafeQueryError, QueryFailedError) as error:
             logger.warning("Attempt %d failed: %s", attempt, error)
-            message = prompts.build_correction_message(question, reply, str(error))
+            message = prompts.build_correction_message(question_message, reply, str(error))
             continue
         except QueryTimeoutError as error:
-            raise QuestionError(
-                "This question took too long to answer. Try a shorter time period."
-            ) from error
+            raise QuestionError(TOO_SLOW) from error
 
-        return QueryResponse(
-            question=question,
-            sql=sql,
-            columns=result.columns,
-            rows=result.rows,
-            row_count=len(result.rows),
-            truncated=result.truncated,
-            explanation=_explain(question, result, llm, settings),
-            execution_ms=result.execution_ms,
-            attempts=attempt,
-        )
+        explanation = _explain(question_message, result, llm, settings)
+        return _build_response(question, sql, result, explanation, started, attempt)
 
     raise QuestionError(
         "I could not create a safe, working query for that. Try asking it differently."
     )
 
 
-def _remove_code_block(reply: str) -> str:
-    """The AI often wraps SQL in ```sql ... ```, which is not part of the query."""
-    match = CODE_BLOCK.search(reply)
-    return (match.group(1) if match else reply).strip()
+def run_user_sql(
+    question: str, sql: str, engine: Engine, settings: Settings
+) -> QueryResponse:
+    """Run SQL written by a person. It passes the same checks as the AI's SQL."""
+    started = time.perf_counter()
+    schema = get_database_schema(engine)
+
+    try:
+        clean_sql = validate_sql(sql, {table.name for table in schema.tables})
+        result = run_query(engine, clean_sql, settings.max_rows)
+    except UnsafeQueryError as error:
+        raise QuestionError(str(error)) from error
+    except QueryFailedError as error:
+        # The first line says what is wrong, such as a misspelled column.
+        raise QuestionError(f"PostgreSQL says: {str(error).splitlines()[0]}") from error
+    except QueryTimeoutError as error:
+        raise QuestionError(TOO_SLOW) from error
+
+    return _build_response(question, clean_sql, result, None, started, attempts=1)
+
+
+def _build_response(
+    question: str,
+    sql: str,
+    result: QueryResult,
+    explanation: str | None,
+    started: float,
+    attempts: int,
+) -> QueryResponse:
+    return QueryResponse(
+        question=question,
+        sql=sql,
+        columns=result.columns,
+        rows=result.rows,
+        row_count=len(result.rows),
+        truncated=result.truncated,
+        explanation=explanation,
+        execution_ms=result.execution_ms,
+        total_ms=round((time.perf_counter() - started) * 1000, 1),
+        attempts=attempts,
+    )
 
 
 def _explain(
-    question: str, result: QueryResult, llm: LLMClient, settings: Settings
+    question_message: str, result: QueryResult, llm: LLMClient, settings: Settings
 ) -> str | None:
     if not result.rows:
         return "No matching data was found."
@@ -87,7 +119,7 @@ def _explain(
     try:
         return llm.complete(
             prompts.EXPLANATION_INSTRUCTIONS,
-            prompts.build_explanation_message(question, result),
+            prompts.build_explanation_message(question_message, result),
         )
     except LLMError as error:
         # The table is still useful without an explanation, so do not fail.

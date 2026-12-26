@@ -2,7 +2,15 @@ import { useState } from "react";
 
 const MAX_LENGTH = 500;
 
-export default function QuestionForm({ onAsk, isLoading }) {
+/** Used for the main question and, in a smaller style, for follow-ups. */
+export default function QuestionForm({
+  onAsk,
+  isLoading,
+  id = "question",
+  label = "What do you want to know?",
+  placeholder = "For example, which city spends the most?",
+  isSmall = false,
+}) {
   const [text, setText] = useState("");
   const question = text.trim();
   const canAsk = question.length >= 3 && !isLoading;
@@ -21,18 +29,21 @@ export default function QuestionForm({ onAsk, isLoading }) {
 
   return (
     <form onSubmit={handleSubmit}>
-      <label htmlFor="question" className="text-3xl font-bold tracking-tight sm:text-4xl">
-        What do you want to know?
+      <label
+        htmlFor={id}
+        className={isSmall ? "font-bold" : "text-3xl font-bold tracking-tight sm:text-4xl"}
+      >
+        {label}
       </label>
-      <div className="mt-5 rounded-xl border-2 border-ink p-2 focus-within:border-teal sm:flex sm:items-end sm:gap-2">
+      <div className={`${isSmall ? "mt-3 border" : "mt-5 border-2"} rounded-xl border-ink p-2 focus-within:border-teal sm:flex sm:items-end sm:gap-2`}>
         <textarea
-          id="question"
-          rows={2}
+          id={id}
+          rows={isSmall ? 1 : 2}
           maxLength={MAX_LENGTH}
           value={text}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="For example, which city spends the most?"
+          placeholder={placeholder}
           className="block w-full resize-none bg-transparent p-3 text-lg outline-none placeholder:text-muted"
         />
         <button

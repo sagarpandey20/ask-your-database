@@ -4,6 +4,8 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, StringConstraints
 
+from app.sql_validator import MAX_SQL_LENGTH
+
 Question = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)
 ]
@@ -40,8 +42,32 @@ class DatabaseSchema(BaseModel):
     tables: list[TableInfo]
 
 
+Sql = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_SQL_LENGTH)
+]
+
+
+class PreviousQuery(BaseModel):
+    """The answer that a follow-up question refers to."""
+
+    question: Question
+    sql: Sql
+
+
 class QueryRequest(BaseModel):
     question: Question
+    previous: PreviousQuery | None = None
+
+
+class SqlRequest(BaseModel):
+    """SQL edited by the user, or saved earlier."""
+
+    question: Question
+    sql: Sql
+
+
+class SuggestionsResponse(BaseModel):
+    questions: list[str]
 
 
 class QueryResponse(BaseModel):
@@ -52,5 +78,6 @@ class QueryResponse(BaseModel):
     row_count: int
     truncated: bool  # True if the query had more rows than we return.
     explanation: str | None
-    execution_ms: float
+    execution_ms: float  # Time spent in PostgreSQL.
+    total_ms: float  # The whole request. Most of it is usually the AI.
     attempts: int

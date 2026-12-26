@@ -5,7 +5,7 @@ export default function ResultsTable({ columns, rows, truncated }) {
   const isNumeric = columns.map((_, index) =>
     rows.every((row) => row[index] === null || typeof row[index] === "number"),
   );
-  const alignment = (index) => (isNumeric[index] ? "text-right tabular-nums" : "text-left");
+  const alignment = (index) => (isNumeric[index] ? "text-right" : "text-left");
 
   return (
     <div>

@@ -1,14 +1,17 @@
 import { useQuestions } from "../hooks/useQuestions.js";
+import { useSavedQueries } from "../hooks/useSavedQueries.js";
 import DatabasePanel from "./DatabasePanel.jsx";
 import ErrorMessage from "./ErrorMessage.jsx";
 import HistoryList from "./HistoryList.jsx";
 import LoadingMessage from "./LoadingMessage.jsx";
 import QuestionForm from "./QuestionForm.jsx";
 import ResultPanel from "./ResultPanel.jsx";
+import SavedList from "./SavedList.jsx";
 import SuggestedQuestions from "./SuggestedQuestions.jsx";
 
 export default function Workspace() {
   const questions = useQuestions();
+  const { saved, isSaved, toggle } = useSavedQueries();
   const { history, selected, pendingQuestion, error } = questions;
   const isLoading = pendingQuestion !== null;
   const isEmpty = !selected && !isLoading && !error;
@@ -35,14 +38,18 @@ export default function Workspace() {
               <ErrorMessage
                 question={error.question}
                 message={error.message}
-                onRetry={() => questions.ask(error.question)}
+                onRetry={error.retry}
               />
             )}
             {selected && !isLoading && (
               <ResultPanel
                 key={selected.id}
                 entry={selected}
-                onAskAgain={() => questions.ask(selected.response.question)}
+                isSaved={isSaved(selected.response.sql)}
+                onToggleSaved={() => toggle(selected.response)}
+                onAskAgain={() => questions.ask(selected.response.question, selected.previous)}
+                onFollowUp={questions.ask}
+                onRunSql={questions.runEdited}
               />
             )}
           </div>
@@ -50,6 +57,7 @@ export default function Workspace() {
       </div>
 
       <aside className="space-y-10 bg-mist px-5 py-8 sm:px-10 lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto lg:px-6">
+        <SavedList saved={saved} onRun={questions.runSaved} onRemove={toggle} />
         <HistoryList
           history={history}
           selectedId={selected?.id}

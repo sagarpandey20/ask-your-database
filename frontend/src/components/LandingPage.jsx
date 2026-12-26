@@ -77,7 +77,7 @@ ORDER BY total_revenue DESC
                   {EXAMPLE_ROWS.map(([name, revenue]) => (
                     <tr key={name} className="border-b border-line">
                       <td className="py-3">{name}</td>
-                      <td className="py-3 text-right font-medium tabular-nums">{revenue}</td>
+                      <td className="py-3 text-right font-medium">{revenue}</td>
                     </tr>
                   ))}
                 </tbody>

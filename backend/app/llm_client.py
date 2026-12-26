@@ -4,12 +4,22 @@ The rest of the app only knows about LLMClient, so the provider can be changed
 here (or in .env) without touching any other file.
 """
 
+import re
 from functools import lru_cache
 from typing import Protocol
 
 from openai import APITimeoutError, OpenAI, OpenAIError, RateLimitError
 
 from app.config import Settings, get_settings
+
+
+CODE_BLOCK = re.compile(r"```(?:\w+)?\s*(.*?)```", re.DOTALL)
+
+
+def remove_code_block(reply: str) -> str:
+    """The AI often wraps its reply in ```sql ... ```, which is not part of it."""
+    match = CODE_BLOCK.search(reply)
+    return (match.group(1) if match else reply).strip()
 
 
 class LLMError(Exception):

@@ -5,9 +5,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from sqlalchemy import Engine
 
-from app import query_service, schema_service
+from app import query_service, schema_service, suggestion_service
 from app.api_models import (
-    DatabaseSchema, HealthResponse, QueryRequest, QueryResponse, TableInfo,
+    DatabaseSchema, HealthResponse, QueryRequest, QueryResponse, SqlRequest,
+    SuggestionsResponse, TableInfo,
 )
 from app.config import Settings, get_settings
 from app.database import check_connection, get_engine
@@ -68,4 +69,21 @@ def ask_question(
     settings: SettingsDependency,
 ) -> QueryResponse:
     """Turn an English question into SQL, run it safely and explain the result."""
-    return query_service.answer_question(request.question, engine, llm, settings)
+    return query_service.answer_question(
+        request.question, engine, llm, settings, request.previous
+    )
+
+
+@router.post("/sql", dependencies=[Depends(limit_questions)])
+def run_sql(
+    request: SqlRequest, engine: EngineDependency, settings: SettingsDependency
+) -> QueryResponse:
+    """Run edited or saved SQL. It is validated in the same way, and uses no AI."""
+    return query_service.run_user_sql(request.question, request.sql, engine, settings)
+
+
+@router.post("/suggestions", dependencies=[Depends(limit_questions)])
+def suggest_questions(engine: EngineDependency, llm: LLMDependency) -> SuggestionsResponse:
+    """Ask the AI for questions that suit this database."""
+    schema = schema_service.get_database_schema(engine)
+    return SuggestionsResponse(questions=suggestion_service.suggest_questions(schema, llm))

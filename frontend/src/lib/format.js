@@ -4,6 +4,7 @@ const MONEY = /(revenue|profit|price|cost|amount|spent|spend)/i;
 const COUNT = /(count|number|quantity|percent|pct|rate|ratio|growth)/i;
 const PLAIN_NUMBER = /(^|_)(id|year)$/i;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})(T00:00:00.*)?$/;
+const YEAR_MONTH = /^(\d{4})-(\d{2})$/;
 
 /** total_revenue becomes "Total revenue". */
 export function formatColumnName(name) {
@@ -20,8 +21,19 @@ export function formatValue(value, columnName) {
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (typeof value === "number") return formatNumber(value, columnName);
 
+  const yearMonth = YEAR_MONTH.exec(value);
+  if (yearMonth) return formatDate([...yearMonth, "01"], "month");
+
   const date = DATE.exec(value);
   return date ? formatDate(date, columnName) : value;
+}
+
+/** Short numbers for chart axes: 723173 becomes ₹7.2L. */
+export function formatShort(value, columnName) {
+  const [divisor, unit] =
+    [[1e7, "Cr"], [1e5, "L"], [1e3, "K"]].find(([size]) => Math.abs(value) >= size) ?? [1, ""];
+  const number = Number((value / divisor).toFixed(1));
+  return `${isMoneyColumn(columnName) ? "₹" : ""}${number}${unit}`;
 }
 
 /** Uses Indian grouping, so 723173.32 becomes ₹7,23,173.32. */
