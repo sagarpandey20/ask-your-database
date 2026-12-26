@@ -1,7 +1,7 @@
 /** Run with: npm test */
 
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 
 import { chooseChart, getChartRows } from "./chooseChart.js";
 import { formatShort, formatValue } from "./format.js";

@@ -1,0 +1,68 @@
+# GitHub runs these tests on a clean computer after every push.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ayd_admin
+          POSTGRES_PASSWORD: test_only_password
+          POSTGRES_DB: ecommerce
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ayd_admin -d ecommerce"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      # These values are for this temporary database only. They are not secrets.
+      PGHOST: 127.0.0.1
+      PGUSER: ayd_admin
+      PGPASSWORD: test_only_password
+      PGDATABASE: ecommerce
+      POSTGRES_DB: ecommerce
+      READONLY_USER: ayd_readonly
+      READONLY_PASSWORD: test_only_readonly
+      LLM_API_KEY: unused_because_tests_use_a_fake_ai
+      LLM_BASE_URL: http://127.0.0.1:1
+      LLM_MODEL: fake
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Create the database
+        run: |
+          psql -v ON_ERROR_STOP=1 -f database/schema.sql
+          psql -v ON_ERROR_STOP=1 -f database/seed.sql
+          psql -v ON_ERROR_STOP=1 -v readonly_password="$READONLY_PASSWORD" -f database/readonly_user.sql
+      - run: pip install -r backend/requirements.txt
+      - run: python -m pytest
+        working-directory: backend
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
