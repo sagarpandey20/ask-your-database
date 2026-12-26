@@ -1,4 +1,4 @@
-export default function HistoryList({ history, selectedId, onSelect, onClear }) {
+export default function HistoryList({ history, selectedId, onSelect, onClear, isStored }) {
   return (
     <section>
       <div className="flex items-baseline justify-between">
@@ -15,7 +15,11 @@ export default function HistoryList({ history, selectedId, onSelect, onClear }) 
       </div>
 
       {history.length === 0 ? (
-        <p className="mt-2 text-muted">Answers you get are saved here, in this browser.</p>
+        <p className="mt-2 text-muted">
+          {isStored
+            ? "Answers you get are saved here, in this browser."
+            : "Answers about your file stay here until you refresh or leave the page."}
+        </p>
       ) : (
         <ul className="mt-2 -mx-3 max-h-80 overflow-y-auto">
           {history.map(({ id, response }) => (

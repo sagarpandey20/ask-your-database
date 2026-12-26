@@ -1,0 +1,41 @@
+import { formatColumnName } from "./format.js";
+
+const ID_NAME = /(^|_)(id|code|number|no|phone|pin|zip|year)$/i;
+const MAX_STARTERS = 6;
+
+/**
+ * Suggests first questions for an uploaded file, by looking at its columns.
+ * This is instant and uses none of the AI quota.
+ */
+export function makeStarters(tables) {
+  const questions = [];
+
+  for (const { name, columns, rules = [] } of tables) {
+    const table = readable(name);
+    const numbers = columns.filter(({ name, type }) => isNumber(type) && !ID_NAME.test(name));
+    const [day] = columns.filter(({ type }) => type === "DATE" || type === "TIMESTAMP");
+    // The backend lists the values of columns that work well as groups.
+    const [group] = columns.filter((column) =>
+      rules.some((rule) => rule.startsWith(`${column.name} is one of`)),
+    );
+    const text = columns.find(({ type }) => type === "TEXT");
+
+    const [first] = numbers;
+    if (first && group) {
+      questions.push(`What is the ${total(first.name)} for each ${readable(group.name)}?`);
+    }
+    if (first && day) questions.push(`Show the ${total(first.name)} by month`);
+    if (first && text) {
+      questions.push(`Which 5 rows have the highest ${readable(first.name)}?`);
+    }
+    if (first) questions.push(`What is the average ${readable(first.name)}?`);
+    if (group) questions.push(`How many rows are there for each ${readable(group.name)}?`);
+    questions.push(`How many rows are in ${table}?`);
+  }
+  return [...new Set(questions)].slice(0, MAX_STARTERS);
+}
+
+const isNumber = (type) => type === "INTEGER" || type === "REAL";
+const readable = (name) => formatColumnName(name).toLowerCase();
+/** total_sales already contains the word, so do not write "total total sales". */
+const total = (name) => (/^(total|sum)_/.test(name) ? readable(name) : `total ${readable(name)}`);

@@ -13,6 +13,13 @@ export function formatColumnName(name) {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+let hasRupeeSign = true;
+
+/** The sample store uses rupees. The currency of an uploaded file can be unknown. */
+export function showRupees(value) {
+  hasRupeeSign = value;
+}
+
 export function isMoneyColumn(name) {
   return MONEY.test(name) && !COUNT.test(name);
 }
@@ -36,14 +43,14 @@ export function formatShort(value, columnName) {
   const [divisor, unit] =
     [[1e7, "Cr"], [1e5, "L"], [1e3, "K"]].find(([size]) => Math.abs(value) >= size) ?? [1, ""];
   const number = Number((value / divisor).toFixed(1));
-  return `${isMoneyColumn(columnName) ? "₹" : ""}${number}${unit}`;
+  return `${hasRupeeSign && isMoneyColumn(columnName) ? "₹" : ""}${number}${unit}`;
 }
 
 /** Uses Indian grouping, so 723173.32 becomes ₹7,23,173.32. */
 function formatNumber(value, columnName) {
   if (PLAIN_NUMBER.test(columnName)) return String(value);
 
-  if (isMoneyColumn(columnName)) {
+  if (hasRupeeSign && isMoneyColumn(columnName)) {
     return new Intl.NumberFormat("en-IN", {
       style: "currency",
       currency: "INR",

@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { getSuggestions } from "../lib/api.js";
+import { makeStarters } from "../lib/starters.js";
 
 // Shown first, because they are instant and use none of the AI quota.
 const STARTERS = [
@@ -12,14 +13,16 @@ const STARTERS = [
   "How many orders were paid with each payment method?",
 ];
 
-export default function SuggestedQuestions({ onAsk }) {
-  const [questions, setQuestions] = useState(STARTERS);
+export default function SuggestedQuestions({ onAsk, upload }) {
+  const [questions, setQuestions] = useState(() =>
+    upload ? makeStarters(upload.tables) : STARTERS,
+  );
   const [status, setStatus] = useState("ready"); // ready, loading or an error message
 
   async function handleSuggest() {
     setStatus("loading");
     try {
-      setQuestions((await getSuggestions()).questions);
+      setQuestions((await getSuggestions(upload?.key)).questions);
       setStatus("ready");
     } catch (error) {
       setStatus(error.message);
@@ -48,7 +51,7 @@ export default function SuggestedQuestions({ onAsk }) {
         disabled={status === "loading"}
         className="mt-5 rounded-lg border border-ink px-4 py-2 font-medium hover:bg-mist disabled:text-muted"
       >
-        {status === "loading" ? "Looking at the database…" : "Suggest more questions"}
+        {status === "loading" ? "Looking at the data…" : "Suggest more questions"}
       </button>
       {status !== "ready" && status !== "loading" && (
         <p className="mt-2 text-alert">{status}</p>

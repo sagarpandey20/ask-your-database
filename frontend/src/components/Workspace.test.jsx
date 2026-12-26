@@ -19,6 +19,13 @@ const ANSWER = {
   attempts: 1,
 };
 
+const UPLOAD = {
+  key: "secret-key",
+  file_name: "my-sales.csv",
+  uses_rupees: false,
+  tables: [{ name: "my_sales", columns: [{ name: "amount", type: "INTEGER" }], rules: [] }],
+};
+
 let replies; // What the pretend backend answers, for each address.
 
 const reply = (status, body) => () =>
@@ -33,13 +40,17 @@ const neverReply = (options) =>
   });
 
 beforeEach(() => {
-  const stored = new Map();
-  vi.stubGlobal("localStorage", {
-    getItem: (key) => stored.get(key) ?? null,
-    setItem: (key, value) => stored.set(key, value),
-  });
+  for (const name of ["localStorage", "sessionStorage"]) {
+    const stored = new Map();
+    vi.stubGlobal(name, {
+      getItem: (key) => stored.get(key) ?? null,
+      setItem: (key, value) => stored.set(key, value),
+      removeItem: (key) => stored.delete(key),
+    });
+  }
 
   replies = {
+    "/api/uploads": reply(201, UPLOAD),
     "/api/schema": reply(200, { tables: [{ name: "orders", columns: [] }] }),
     "/api/query": reply(200, ANSWER),
   };
@@ -127,4 +138,42 @@ test("the history is still there after the page is opened again", async () => {
 
   render(<Workspace />);
   expect(screen.getByRole("button", { name: ANSWER.question })).toBeTruthy();
+});
+
+async function chooseFile(name = "my-sales.csv") {
+  const user = userEvent.setup();
+  render(<Workspace />);
+  const input = screen.getByLabelText("Choose a CSV or Excel file");
+  await user.upload(input, new File(["amount\n5\n"], name));
+  return user;
+}
+
+test("questions about an uploaded file send its key, and leave out the rupee sign", async () => {
+  const user = await chooseFile();
+  expect(await screen.findByText("my-sales.csv")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "What is the average amount?" })).toBeTruthy();
+
+  await user.type(screen.getByLabelText("What do you want to know?"), "Total amount{Enter}");
+  expect(await screen.findByText("9,02,619")).toBeTruthy();
+
+  const [, options] = fetch.mock.calls.findLast(([path]) => path === "/api/query");
+  expect(options.headers["X-Upload-Key"]).toBe("secret-key");
+  expect(localStorage.getItem("ask-your-database-history")).toBeNull();
+});
+
+test("a file that cannot be used is explained, and the sample store stays", async () => {
+  replies["/api/uploads"] = reply(422, { detail: "The file is empty." });
+  await chooseFile();
+  expect(await screen.findByText("The file is empty.")).toBeTruthy();
+  expect(screen.getByText("the sample store")).toBeTruthy();
+});
+
+test("deleting the file goes back to the sample store", async () => {
+  const user = await chooseFile();
+  await user.click(await screen.findByRole("button", { name: "Delete file and use sample" }));
+  expect(await screen.findByText("the sample store")).toBeTruthy();
+  expect(fetch).toHaveBeenCalledWith(
+    "/api/uploads",
+    expect.objectContaining({ method: "DELETE" }),
+  );
 });

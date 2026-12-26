@@ -6,9 +6,11 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import OperationalError
 
+from app.file_reader import FileError
 from app.llm_client import LLMError
 from app.query_service import QuestionError
 from app.routes import router
+from app.uploads import UploadLimitError, UploadMissingError
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -41,3 +43,22 @@ def handle_llm_error(request: Request, error: LLMError) -> JSONResponse:
 def handle_question_error(request: Request, error: QuestionError) -> JSONResponse:
     """We understood the request, but could not answer this question."""
     return JSONResponse(status_code=422, content={"detail": str(error)})
+
+
+@app.exception_handler(FileError)
+def handle_file_error(request: Request, error: FileError) -> JSONResponse:
+    """The uploaded file cannot be used."""
+    return JSONResponse(status_code=422, content={"detail": str(error)})
+
+
+@app.exception_handler(UploadLimitError)
+def handle_upload_limit(request: Request, error: UploadLimitError) -> JSONResponse:
+    return JSONResponse(status_code=429, content={"detail": str(error)})
+
+
+@app.exception_handler(UploadMissingError)
+def handle_missing_upload(request: Request, error: UploadMissingError) -> JSONResponse:
+    return JSONResponse(
+        status_code=404,
+        content={"detail": "Your file is no longer on the server. Please upload it again."},
+    )

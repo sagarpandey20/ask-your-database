@@ -7,9 +7,11 @@ import { HISTORY, loadList, saveList } from "../lib/storage.js";
  * Everything the page remembers about questions.
  *
  * Keeping it here means the components only have to display things.
+ * Answers about an uploaded file are private, so they are not stored in the browser.
  */
-export function useQuestions() {
-  const [history, setHistory] = useState(() => loadList(HISTORY));
+export function useQuestions(uploadKey) {
+  const list = uploadKey ? null : HISTORY;
+  const [history, setHistory] = useState(() => loadList(list));
   const [selectedId, setSelectedId] = useState(null);
   const [pendingQuestion, setPendingQuestion] = useState(null);
   const [error, setError] = useState(null);
@@ -23,7 +25,7 @@ export function useQuestions() {
 
     const response = await request(current.signal);
     const entry = { id: crypto.randomUUID(), askedAt: Date.now(), response, ...details };
-    setHistory((entries) => saveList(HISTORY, [entry, ...entries]));
+    setHistory((entries) => saveList(list, [entry, ...entries]));
     setSelectedId(entry.id);
   }
 
@@ -50,20 +52,20 @@ export function useQuestions() {
 
   /** previous is only given for a follow-up question. */
   function ask(question, previous) {
-    return sendWithLoading(question, (signal) => askQuestion(question, previous, signal), {
+    return sendWithLoading(question, (signal) => askQuestion(question, previous, signal, uploadKey), {
       previous,
     });
   }
 
   function runSaved({ question, sql }) {
-    return sendWithLoading(question, (signal) => runSql(question, sql, signal), {
+    return sendWithLoading(question, (signal) => runSql(question, sql, signal, uploadKey), {
       source: "saved",
     });
   }
 
   /** Errors are passed on, so that the editor can show them beside the SQL. */
   function runEdited(question, sql) {
-    return send((signal) => runSql(question, sql, signal), { source: "edited" });
+    return send((signal) => runSql(question, sql, signal, uploadKey), { source: "edited" });
   }
 
   function cancel() {
@@ -77,7 +79,7 @@ export function useQuestions() {
   }
 
   function clearHistory() {
-    setHistory(saveList(HISTORY, []));
+    setHistory(saveList(list, []));
     setSelectedId(null);
   }
 

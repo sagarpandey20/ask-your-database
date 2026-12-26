@@ -66,6 +66,13 @@ class SqlRequest(BaseModel):
     sql: Sql
 
 
+class UploadResponse(BaseModel):
+    key: str  # A secret. Whoever has it can ask questions about the file.
+    file_name: str
+    uses_rupees: bool
+    tables: list[TableInfo]
+
+
 class SuggestionsResponse(BaseModel):
     questions: list[str]
 
@@ -78,6 +85,6 @@ class QueryResponse(BaseModel):
     row_count: int
     truncated: bool  # True if the query had more rows than we return.
     explanation: str | None
-    execution_ms: float  # Time spent in PostgreSQL.
+    execution_ms: float  # Time spent in the database.
     total_ms: float  # The whole request. Most of it is usually the AI.
     attempts: int

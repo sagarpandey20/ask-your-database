@@ -3,14 +3,12 @@
 import logging
 import time
 
-from sqlalchemy import Engine
-
 from app import prompts
 from app.api_models import PreviousQuery, QueryResponse
 from app.config import Settings
+from app.data_source import DataSource
 from app.llm_client import LLMClient, LLMError, remove_code_block
-from app.query_runner import QueryFailedError, QueryResult, QueryTimeoutError, run_query
-from app.schema_service import get_database_schema
+from app.query_runner import QueryFailedError, QueryResult, QueryTimeoutError
 from app.sql_validator import UnsafeQueryError, validate_sql
 
 logger = logging.getLogger("uvicorn.error")
@@ -27,15 +25,15 @@ class QuestionError(Exception):
 
 def answer_question(
     question: str,
-    engine: Engine,
+    source: DataSource,
     llm: LLMClient,
     settings: Settings,
     previous: PreviousQuery | None = None,
 ) -> QueryResponse:
     started = time.perf_counter()
-    schema = get_database_schema(engine)
+    schema = source.get_schema()
     allowed_tables = {table.name for table in schema.tables}
-    instructions = prompts.build_sql_instructions(schema)
+    instructions = prompts.build_sql_instructions(schema, source.dialect)
     question_message = prompts.build_question_message(question, previous)
     message = question_message
 
@@ -48,8 +46,8 @@ def answer_question(
 
         try:
             # Every attempt is validated. A corrected query gets no special trust.
-            sql = validate_sql(reply, allowed_tables)
-            result = run_query(engine, sql, settings.max_rows)
+            sql = validate_sql(reply, allowed_tables, source.dialect)
+            result = source.run(sql, settings.max_rows)
         except (UnsafeQueryError, QueryFailedError) as error:
             logger.warning("Attempt %d failed: %s", attempt, error)
             message = prompts.build_correction_message(question_message, reply, str(error))
@@ -57,7 +55,7 @@ def answer_question(
         except QueryTimeoutError as error:
             raise QuestionError(TOO_SLOW) from error
 
-        explanation = _explain(question_message, result, llm, settings)
+        explanation = _explain(question_message, result, source, llm, settings)
         return _build_response(question, sql, result, explanation, started, attempt)
 
     raise QuestionError(
@@ -66,20 +64,20 @@ def answer_question(
 
 
 def run_user_sql(
-    question: str, sql: str, engine: Engine, settings: Settings
+    question: str, sql: str, source: DataSource, settings: Settings
 ) -> QueryResponse:
     """Run SQL written by a person. It passes the same checks as the AI's SQL."""
     started = time.perf_counter()
-    schema = get_database_schema(engine)
+    allowed_tables = {table.name for table in source.get_schema().tables}
 
     try:
-        clean_sql = validate_sql(sql, {table.name for table in schema.tables})
-        result = run_query(engine, clean_sql, settings.max_rows)
+        clean_sql = validate_sql(sql, allowed_tables, source.dialect)
+        result = source.run(clean_sql, settings.max_rows)
     except UnsafeQueryError as error:
         raise QuestionError(str(error)) from error
     except QueryFailedError as error:
         # The first line says what is wrong, such as a misspelled column.
-        raise QuestionError(f"PostgreSQL says: {str(error).splitlines()[0]}") from error
+        raise QuestionError(f"The database says: {str(error).splitlines()[0]}") from error
     except QueryTimeoutError as error:
         raise QuestionError(TOO_SLOW) from error
 
@@ -109,7 +107,11 @@ def _build_response(
 
 
 def _explain(
-    question_message: str, result: QueryResult, llm: LLMClient, settings: Settings
+    question_message: str,
+    result: QueryResult,
+    source: DataSource,
+    llm: LLMClient,
+    settings: Settings,
 ) -> str | None:
     if not result.rows:
         return "No matching data was found."
@@ -118,7 +120,7 @@ def _explain(
 
     try:
         return llm.complete(
-            prompts.EXPLANATION_INSTRUCTIONS,
+            prompts.build_explanation_instructions(source.uses_rupees),
             prompts.build_explanation_message(question_message, result),
         )
     except LLMError as error:

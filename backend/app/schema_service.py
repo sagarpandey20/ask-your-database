@@ -27,12 +27,6 @@ def get_database_schema(engine: Engine) -> DatabaseSchema:
     )
 
 
-def get_table(engine: Engine, table_name: str) -> TableInfo | None:
-    """Describe one table, or return None if it does not exist or is private."""
-    schema = get_database_schema(engine)
-    return next((table for table in schema.tables if table.name == table_name), None)
-
-
 def _get_readable_columns(engine: Engine) -> dict[str, set[str]]:
     """Map each table to the columns we may read.
 

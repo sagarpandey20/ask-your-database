@@ -4,6 +4,7 @@ psycopg[binary]
 pydantic-settings
 sqlglot
 openai
+openpyxl
 
 # Testing
 pytest

@@ -1,11 +1,18 @@
 import { useSchema } from "../hooks/useSchema.js";
 
-export default function DatabasePanel() {
-  const { tables, error, isWaking } = useSchema();
+// Simple words for the types of an uploaded file.
+const TYPE_NAMES = {
+  INTEGER: "whole number",
+  REAL: "number",
+  TIMESTAMP: "date and time",
+};
+
+export default function DatabasePanel({ upload }) {
+  const { tables, error, isWaking } = useSchema(upload?.key);
 
   return (
     <section>
-      <h2 className="font-bold">Database</h2>
+      <h2 className="font-bold">{upload ? "Your file" : "Database"}</h2>
       {error && <p className="mt-2 text-alert">{error}</p>}
       {!error && !tables && (
         <p className="mt-2 text-muted">
@@ -17,7 +24,9 @@ export default function DatabasePanel() {
       {tables && (
         <>
           <p className="mt-2 text-muted">
-            Connected to the sample store. Read-only, so nothing can be changed.
+            {upload
+              ? "Open a table to check how each column was understood."
+              : "Connected to the sample store. Read-only, so nothing can be changed."}
           </p>
           <ul className="mt-3">
             {tables.map((table) => (
@@ -28,9 +37,9 @@ export default function DatabasePanel() {
                   </summary>
                   <ul className="pb-3 pl-5 text-sm text-muted">
                     {table.columns.map((column) => (
-                      <li key={column.name} className="flex justify-between gap-3 py-0.5">
+                      <li key={column.name} title={column.description} className="flex justify-between gap-3 py-0.5">
                         <span>{column.name}</span>
-                        <span>{column.type.toLowerCase()}</span>
+                        <span>{(upload && TYPE_NAMES[column.type]) || column.type.toLowerCase()}</span>
                       </li>
                     ))}
                   </ul>

@@ -36,7 +36,8 @@ export default function LandingPage() {
             Ask a question. See the SQL. Get the answer.
           </h1>
           <p className="mt-6 max-w-xl text-lg text-muted">
-            Explore an online store’s sales without writing a database query.
+            Explore a sample store’s sales, or upload your own CSV or Excel file. You do not
+            need to know SQL.
           </p>
           <a
             href="#ask"
@@ -105,7 +106,7 @@ ORDER BY total_revenue DESC
       </main>
 
       <footer className="border-t border-line py-8 text-muted">
-        Built by Sagar Pandey. All customers and sales are fictional.
+        Built by Sagar Pandey. The customers and sales in the sample store are fictional.
       </footer>
     </div>
   );

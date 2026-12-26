@@ -1,0 +1,11 @@
+Order Date,City,Product,Status,Amount (₹)
+05/10/2026,Pune,Notebook,Completed,"1,200"
+12/10/2026,Delhi,Backpack,Completed,"2,450"
+20/10/2026,Mumbai,Desk Lamp,Cancelled,899
+03/11/2026,Pune,Backpack,Completed,"2,450"
+14/11/2026,Delhi,Notebook,Completed,600
+25/11/2026,Mumbai,Backpack,Completed,"4,900"
+02/12/2026,Pune,Desk Lamp,Completed,"1,798"
+09/12/2026,Delhi,Desk Lamp,Returned,899
+18/12/2026,Mumbai,Notebook,Completed,"1,500"
+22/12/2026,Pune,Notebook,Completed,300

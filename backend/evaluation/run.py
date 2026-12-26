@@ -9,6 +9,7 @@ AI can give a different reply each time.
 import time
 
 from app.config import get_settings
+from app.data_source import PostgresSource
 from app.database import get_engine
 from app.llm_client import LLMError, get_llm_client
 from app.query_runner import run_query
@@ -24,7 +25,9 @@ def check(case: Case) -> tuple[str, str]:
     # Explanations are not needed here, and skipping them halves the AI calls.
     settings = get_settings().model_copy(update={"share_results_with_llm": False})
     try:
-        answer = answer_question(case.question, get_engine(), get_llm_client(), settings)
+        answer = answer_question(
+            case.question, PostgresSource(get_engine()), get_llm_client(), settings
+        )
     except QuestionError as error:
         return ("RIGHT", "") if case.sql is None else ("WRONG", f"Refused: {error}")
     except LLMError as error:

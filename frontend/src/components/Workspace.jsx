@@ -1,5 +1,7 @@
 import { useQuestions } from "../hooks/useQuestions.js";
 import { useSavedQueries } from "../hooks/useSavedQueries.js";
+import { useUpload } from "../hooks/useUpload.js";
+import { showRupees } from "../lib/format.js";
 import DatabasePanel from "./DatabasePanel.jsx";
 import ErrorMessage from "./ErrorMessage.jsx";
 import HistoryList from "./HistoryList.jsx";
@@ -7,11 +9,35 @@ import LoadingMessage from "./LoadingMessage.jsx";
 import QuestionForm from "./QuestionForm.jsx";
 import ResultPanel from "./ResultPanel.jsx";
 import SavedList from "./SavedList.jsx";
+import SourcePicker from "./SourcePicker.jsx";
 import SuggestedQuestions from "./SuggestedQuestions.jsx";
 
 export default function Workspace() {
-  const questions = useQuestions();
-  const { saved, isSaved, toggle } = useSavedQueries();
+  const { upload, isUploading, error, send, remove } = useUpload();
+  showRupees(upload?.uses_rupees ?? true);
+
+  // A new key makes React start again with an empty page, so that answers from
+  // one source can never appear beside another.
+  return (
+    <WorkspacePage
+      key={upload?.key ?? "sample"}
+      upload={upload}
+      sourcePicker={
+        <SourcePicker
+          upload={upload}
+          isUploading={isUploading}
+          error={error}
+          onUpload={send}
+          onRemove={remove}
+        />
+      }
+    />
+  );
+}
+
+function WorkspacePage({ upload, sourcePicker }) {
+  const questions = useQuestions(upload?.key);
+  const { saved, isSaved, toggle } = useSavedQueries(upload?.key);
   const { history, selected, pendingQuestion, error } = questions;
   const isLoading = pendingQuestion !== null;
   const isEmpty = !selected && !isLoading && !error;
@@ -26,11 +52,16 @@ export default function Workspace() {
         </header>
 
         <main className="mx-auto max-w-4xl pt-4 sm:pt-8">
-          <QuestionForm onAsk={questions.ask} isLoading={isLoading} />
+          {sourcePicker}
+          <QuestionForm
+            onAsk={questions.ask}
+            isLoading={isLoading}
+            placeholder={upload ? "Ask anything about your file" : undefined}
+          />
 
           {/* aria-live tells screen readers when the answer arrives. */}
           <div aria-live="polite" className="mt-10">
-            {isEmpty && <SuggestedQuestions onAsk={questions.ask} />}
+            {isEmpty && <SuggestedQuestions onAsk={questions.ask} upload={upload} />}
             {isLoading && (
               <LoadingMessage question={pendingQuestion} onCancel={questions.cancel} />
             )}
@@ -63,8 +94,9 @@ export default function Workspace() {
           selectedId={selected?.id}
           onSelect={questions.select}
           onClear={questions.clearHistory}
+          isStored={!upload}
         />
-        <DatabasePanel />
+        <DatabasePanel upload={upload} />
       </aside>
     </div>
   );
