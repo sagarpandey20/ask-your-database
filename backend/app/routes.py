@@ -1,0 +1,40 @@
+"""The addresses (endpoints) that the API answers."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Path
+from sqlalchemy import Engine
+
+from app import schema_service
+from app.api_models import DatabaseSchema, HealthResponse, TableInfo
+from app.database import check_connection, get_engine
+
+router = APIRouter(prefix="/api")
+
+# FastAPI calls get_engine() and passes the result to each endpoint.
+EngineDependency = Annotated[Engine, Depends(get_engine)]
+
+# Only simple lowercase names are accepted. Anything else gets a 422 error.
+TableName = Annotated[str, Path(pattern=r"^[a-z_][a-z0-9_]*$", max_length=63)]
+
+
+@router.get("/health")
+def health(engine: EngineDependency) -> HealthResponse:
+    """Check that the server is running and can reach the database."""
+    check_connection(engine)
+    return HealthResponse(status="ok", database="connected")
+
+
+@router.get("/schema")
+def read_schema(engine: EngineDependency) -> DatabaseSchema:
+    """Return every table with its columns and relationships."""
+    return schema_service.get_database_schema(engine)
+
+
+@router.get("/schema/{table_name}")
+def read_table(table_name: TableName, engine: EngineDependency) -> TableInfo:
+    """Return one table with its columns and relationships."""
+    table = schema_service.get_table(engine, table_name)
+    if table is None:
+        raise HTTPException(status_code=404, detail=f"Table '{table_name}' was not found.")
+    return table
