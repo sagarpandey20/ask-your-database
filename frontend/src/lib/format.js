@@ -4,6 +4,7 @@ const MONEY = /(revenue|profit|price|cost|amount|spent|spend)/i;
 const COUNT = /(count|number|quantity|percent|pct|rate|ratio|growth)/i;
 const PLAIN_NUMBER = /(^|_)(id|year)$/i;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})(T00:00:00.*)?$/;
+const CODE_WORD = /^[a-z]+(_[a-z]+)+$/;
 const YEAR_MONTH = /^(\d{4})-(\d{2})$/;
 
 /** total_revenue becomes "Total revenue". */
@@ -20,6 +21,8 @@ export function formatValue(value, columnName) {
   if (value === null || value === undefined) return "–";
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (typeof value === "number") return formatNumber(value, columnName);
+
+  if (CODE_WORD.test(value)) return formatColumnName(value); // cash_on_delivery
 
   const yearMonth = YEAR_MONTH.exec(value);
   if (yearMonth) return formatDate([...yearMonth, "01"], "month");

@@ -13,6 +13,7 @@ from app.config import get_settings
 from app.database import get_engine
 from app.llm_client import LLMError, get_llm_client
 from app.main import app
+from app.prompts import format_indian_number
 from app.query_runner import QueryTimeoutError, run_query
 from app.query_service import MAX_ATTEMPTS
 from app.rate_limiter import RateLimiter, get_rate_limiter
@@ -157,3 +158,20 @@ def test_slow_query_is_stopped() -> None:
     # Takes about 5 seconds: the time limit of the read-only user.
     with pytest.raises(QueryTimeoutError):
         run_query(get_engine(), "SELECT pg_sleep(20)", 1)
+
+
+@pytest.mark.parametrize(
+    ("number", "text"),
+    [
+        (400253.28, "4,00,253.28"), (8215567.76, "82,15,567.76"), (1000, "1,000"),
+        (999, "999"), (12.5, "12.50"), (-100000, "-1,00,000"), (0, "0"),
+    ],
+)
+def test_numbers_are_grouped_the_indian_way(number: float, text: str) -> None:
+    assert format_indian_number(number) == text
+
+
+def test_ai_receives_numbers_with_commas(ask: Callable) -> None:
+    llm = FakeLLM("SELECT name, price FROM products WHERE name = 'Air Fryer'", "Text")
+    ask(llm)
+    assert "5,999" in llm.calls[1][1]

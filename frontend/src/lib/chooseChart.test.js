@@ -80,6 +80,14 @@ test("revenue and an order count do not share an axis", () => {
   assert.deepEqual(choose(["city", "revenue", "order_count"], rows).series, [1]);
 });
 
+test("a grand total repeated in every row is left out of the chart", () => {
+  const rows = [["upi", 60, 100, 60], ["card", 40, 100, 40]];
+  const columns = ["method", "method_revenue", "total_revenue", "revenue_percentage"];
+  const chart = choose(columns, rows, { question: "Show the share of revenue" });
+  assert.deepEqual(chart.series, [1]);
+  assert.equal(chart.best, "pie");
+});
+
 test("results that no chart can show clearly stay as a table", () => {
   const many = Array.from({ length: 21 }, (_, i) => [`Product ${i}`, i]);
   assert.equal(choose(["name", "city"], [["Priya", "Pune"], ["Isha", "Delhi"]]).best, "table");
@@ -95,6 +103,7 @@ test("values are formatted for Indian readers", () => {
   assert.equal(formatValue(2026, "year"), "2026");
   assert.equal(formatValue("2026-11", "month"), "Nov 2026");
   assert.equal(formatValue(null, "city"), "–");
+  assert.equal(formatValue("cash_on_delivery", "method"), "Cash on delivery");
   assert.equal(formatShort(723173, "revenue"), "₹7.2L");
   assert.equal(formatShort(12500000, "revenue"), "₹1.3Cr");
   assert.equal(formatShort(400, "orders"), "400");

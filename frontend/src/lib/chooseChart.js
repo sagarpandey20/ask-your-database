@@ -32,7 +32,7 @@ export function chooseChart({ columns, rows, question = "", sql = "", truncated 
 
   const kinds = columns.map((name, index) => getKind(name, rows.map((row) => row[index])));
   const indexesOf = (kind) => columns.map((_, i) => i).filter((i) => kinds[i] === kind);
-  const measures = indexesOf("number");
+  const measures = withoutRepeatedTotals(indexesOf("number"), rows);
   const times = indexesOf("time");
   const names = indexesOf("text");
   if (measures.length === 0) return table;
@@ -95,6 +95,15 @@ function getKind(name, values) {
   }
   const isTime = known.length === values.length && known.every((value) => TIME_TEXT.test(value));
   return isTime ? "time" : "text";
+}
+
+/**
+ * A column with the same number in every row, such as a grand total beside each
+ * share, says nothing about the rows. It stays in the table but not in the chart.
+ */
+function withoutRepeatedTotals(measures, rows) {
+  const varying = measures.filter((i) => rows.some((row) => row[i] !== rows[0][i]));
+  return varying.length > 0 ? varying : measures;
 }
 
 /**
