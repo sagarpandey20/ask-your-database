@@ -1,0 +1,31 @@
+-- Creates the restricted user that will run every AI-generated query.
+-- Safe to run again. Run it again after schema.sql, because recreating
+-- the tables removes their permissions.
+
+BEGIN;
+
+-- Create the user only if it does not exist yet.
+SELECT 'CREATE ROLE ayd_readonly'
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ayd_readonly')
+\gexec
+
+-- The password comes from .env and is never written in this file.
+ALTER ROLE ayd_readonly WITH
+    LOGIN PASSWORD :'readonly_password'
+    NOSUPERUSER NOCREATEDB NOCREATEROLE;
+
+-- Extra safety defaults: read-only transactions and a 5-second limit per query.
+ALTER ROLE ayd_readonly SET default_transaction_read_only = on;
+ALTER ROLE ayd_readonly SET statement_timeout = '5s';
+
+-- Remove the default access that every user gets, then allow only what is needed.
+REVOKE ALL ON DATABASE :"DBNAME" FROM PUBLIC;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+GRANT CONNECT ON DATABASE :"DBNAME" TO ayd_readonly;
+GRANT USAGE ON SCHEMA public TO ayd_readonly;
+
+-- Tables are listed one by one, so a table added later stays private by default.
+GRANT SELECT ON categories, customers, products, orders, order_items, payments
+TO ayd_readonly;
+
+COMMIT;
