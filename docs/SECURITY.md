@@ -11,6 +11,7 @@ nothing it writes is trusted until it has been checked.
 | SQL validator | Parses the SQL and allows one SELECT, known functions and approved tables | `sql_validator.py` |
 | Database permissions | `ayd_readonly` can only read approved tables and columns | `readonly_user.sql` |
 | Uploaded files | Each file is a separate SQLite database, opened for reading only, where SQLite refuses every action except reading | `uploads.py` |
+| Visitors' own databases | Only public addresses, encrypted, and every transaction is read-only | `connections.py` |
 | Limits | 5 seconds per query, 200 rows, 10 questions per minute per visitor | several |
 
 ## Threats
@@ -26,6 +27,10 @@ nothing it writes is trusted until it has been checked.
 | A visitor tries to read another visitor's file | Separate databases, random secret keys, `ATTACH` is refused |
 | A dangerous upload: huge, damaged or a zip bomb | Limits on size, unzipped size, rows and columns |
 | SQL hidden in a column name | Names are reduced to letters, digits and `_` |
+| A visitor makes our server connect to a private system (SSRF) | The host is looked up, private addresses are refused, and we connect to exactly the checked address |
+| Damage to a visitor's database, even with an administrator password | Validator, then read-only transactions |
+| Leaking a visitor's database password | Kept in memory only, for 30 minutes without use. Never logged, sent back or stored in the browser |
+| A hostile database server that never answers | Every connection is cut after 30 seconds |
 | Leaking passwords or keys | Kept in `.env`, hidden in logs, never sent to the browser |
 
 ## Known limits
@@ -38,4 +43,7 @@ nothing it writes is trusted until it has been checked.
 - Uploaded files are deleted after 2 hours without use, after 24 hours in any
   case, and when the server restarts. Column names, short lists of values and
   results are sent to the AI provider, so private data should not be uploaded.
+- Connections to visitors' databases are encrypted, but the server's certificate is
+  not checked, because some providers use their own certificates.
+- A hostile database could still send very large values and slow down the free server.
 - There are no user accounts yet, and the rate limit is stored in memory.

@@ -48,7 +48,7 @@ def validate_sql(sql: str, allowed_tables: set[str], dialect: str = "postgres") 
         raise UnsafeQueryError("Only queries that read data are allowed.")
 
     _check_functions(query, EXTRA_SAFE_FUNCTIONS[dialect])
-    _check_tables(query, allowed_tables, MAIN_SCHEMA[dialect])
+    _check_tables(query, allowed_tables, dialect)
 
     # Rebuild the SQL from the tree we checked, so that what runs is exactly
     # what was validated. Comments are dropped.
@@ -90,21 +90,31 @@ def _check_functions(query: exp.Query, extra_safe: set[str]) -> None:
             raise UnsafeQueryError(f"The function '{name}' is not allowed.")
 
 
-def _check_tables(query: exp.Query, allowed_tables: set[str], main_schema: str) -> None:
+def _check_tables(query: exp.Query, allowed_tables: set[str], dialect: str) -> None:
     for table in query.find_all(exp.Table):
         # A function used as a table, such as generate_series(), was checked above.
         if isinstance(table.this, exp.Func):
             continue
 
-        if table.catalog or table.db.lower() not in ("", main_schema):
+        if table.catalog or table.db.lower() not in ("", MAIN_SCHEMA[dialect]):
             raise UnsafeQueryError(f"The schema '{table.db}' is not available.")
 
-        name = table.name.lower()
-        if name not in allowed_tables and not _is_temporary_name(table):
+        name = _get_real_name(table.this, dialect)
+        if name not in allowed_tables and not _is_temporary_name(table, dialect):
             raise UnsafeQueryError(f"The table '{name}' is not available.")
 
 
-def _is_temporary_name(table: exp.Table) -> bool:
+def _get_real_name(identifier: exp.Expression, dialect: str) -> str:
+    """The name that the database will look for.
+
+    PostgreSQL reads Orders as orders, but "Orders" with quotes stays "Orders".
+    SQLite never cares about capital letters.
+    """
+    is_exact = dialect == "postgres" and identifier.args.get("quoted")
+    return identifier.name if is_exact else identifier.name.lower()
+
+
+def _is_temporary_name(table: exp.Table, dialect: str) -> bool:
     """Is this a name created earlier by WITH (a CTE), not a real table?
 
     Order matters. In WITH pg_user AS (SELECT * FROM pg_user) ..., the inner
@@ -113,7 +123,7 @@ def _is_temporary_name(table: exp.Table) -> bool:
     if table.db:
         return False
 
-    name = table.name.lower()
+    name = _get_real_name(table.this, dialect)
     current_cte = None
     node = table.parent
 
@@ -124,7 +134,7 @@ def _is_temporary_name(table: exp.Table) -> bool:
             for cte in node.ctes:
                 if cte is current_cte and not cte.parent.args.get("recursive"):
                     break
-                if cte.alias.lower() == name:
+                if _get_real_name(cte.args["alias"].this, dialect) == name:
                     return True
                 if cte is current_cte:
                     break

@@ -6,11 +6,13 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import OperationalError
 
+from app.connections import ConnectionFailedError
 from app.file_reader import FileError
 from app.llm_client import LLMError
 from app.query_service import QuestionError
 from app.routes import router
-from app.uploads import UploadLimitError, UploadMissingError
+from app.schema_service import TooManyTablesError
+from app.temporary_store import DataLimitError, DataMissingError
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -51,14 +53,21 @@ def handle_file_error(request: Request, error: FileError) -> JSONResponse:
     return JSONResponse(status_code=422, content={"detail": str(error)})
 
 
-@app.exception_handler(UploadLimitError)
-def handle_upload_limit(request: Request, error: UploadLimitError) -> JSONResponse:
+@app.exception_handler(DataLimitError)
+def handle_data_limit(request: Request, error: DataLimitError) -> JSONResponse:
     return JSONResponse(status_code=429, content={"detail": str(error)})
 
 
-@app.exception_handler(UploadMissingError)
-def handle_missing_upload(request: Request, error: UploadMissingError) -> JSONResponse:
+@app.exception_handler(DataMissingError)
+def handle_missing_data(request: Request, error: DataMissingError) -> JSONResponse:
     return JSONResponse(
         status_code=404,
-        content={"detail": "Your file is no longer on the server. Please upload it again."},
+        content={"detail": "Your data is no longer on the server. Please upload or connect it again."},
     )
+
+
+@app.exception_handler(ConnectionFailedError)
+@app.exception_handler(TooManyTablesError)
+def handle_connection_error(request: Request, error: Exception) -> JSONResponse:
+    """The visitor's own database cannot be used."""
+    return JSONResponse(status_code=422, content={"detail": str(error)})

@@ -6,6 +6,7 @@ from typing import Any
 
 from app.api_models import DatabaseSchema, PreviousQuery, TableInfo
 from app.query_runner import QueryResult
+from app.sql_words import needs_quotes, quote_if_needed
 
 CANNOT_ANSWER = "CANNOT_ANSWER:"
 ROWS_FOR_EXPLANATION = 20
@@ -88,6 +89,9 @@ Database schema:
 """
 
 
+QUOTES_NOTE = "Names shown in double quotes must always be written with the double quotes."
+
+
 def build_sql_instructions(schema: DatabaseSchema, dialect: str = "postgres") -> str:
     return SQL_INSTRUCTIONS.format(
         database=DATABASE_NAMES[dialect],
@@ -166,18 +170,23 @@ def format_indian_number(value: int | float) -> str:
 
 
 def _describe_schema(schema: DatabaseSchema) -> str:
-    return "\n\n".join(_describe_table(table) for table in schema.tables)
+    description = "\n\n".join(_describe_table(table) for table in schema.tables)
+    names = [table.name for table in schema.tables]
+    names += [column.name for table in schema.tables for column in table.columns]
+    if any(needs_quotes(name) for name in names):
+        description = f"{QUOTES_NOTE}\n\n{description}"
+    return description
 
 
 def _describe_table(table: TableInfo) -> str:
     links = {
-        key.column: f"{key.references_table}.{key.references_column}"
+        key.column: f"{quote_if_needed(key.references_table)}.{quote_if_needed(key.references_column)}"
         for key in table.foreign_keys
     }
 
-    lines = [f"Table {table.name}" + (f": {table.description}" if table.description else "")]
+    lines = [f"Table {quote_if_needed(table.name)}" + (f": {table.description}" if table.description else "")]
     for column in table.columns:
-        line = f"- {column.name} {column.type}"
+        line = f"- {quote_if_needed(column.name)} {column.type}"
         if column.primary_key:
             line += ", primary key"
         if column.name in links:

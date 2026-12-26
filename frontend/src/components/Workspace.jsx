@@ -1,6 +1,6 @@
+import { useOwnData } from "../hooks/useOwnData.js";
 import { useQuestions } from "../hooks/useQuestions.js";
 import { useSavedQueries } from "../hooks/useSavedQueries.js";
-import { useUpload } from "../hooks/useUpload.js";
 import { showRupees } from "../lib/format.js";
 import DatabasePanel from "./DatabasePanel.jsx";
 import ErrorMessage from "./ErrorMessage.jsx";
@@ -13,21 +13,22 @@ import SourcePicker from "./SourcePicker.jsx";
 import SuggestedQuestions from "./SuggestedQuestions.jsx";
 
 export default function Workspace() {
-  const { upload, isUploading, error, send, remove } = useUpload();
-  showRupees(upload?.uses_rupees ?? true);
+  const { ownData, isLoading, error, upload, connect, remove } = useOwnData();
+  showRupees(ownData?.uses_rupees ?? true);
 
   // A new key makes React start again with an empty page, so that answers from
   // one source can never appear beside another.
   return (
     <WorkspacePage
-      key={upload?.key ?? "sample"}
-      upload={upload}
+      key={ownData?.key ?? "sample"}
+      ownData={ownData}
       sourcePicker={
         <SourcePicker
-          upload={upload}
-          isUploading={isUploading}
+          ownData={ownData}
+          isLoading={isLoading}
           error={error}
-          onUpload={send}
+          onUpload={upload}
+          onConnect={connect}
           onRemove={remove}
         />
       }
@@ -35,9 +36,9 @@ export default function Workspace() {
   );
 }
 
-function WorkspacePage({ upload, sourcePicker }) {
-  const questions = useQuestions(upload?.key);
-  const { saved, isSaved, toggle } = useSavedQueries(upload?.key);
+function WorkspacePage({ ownData, sourcePicker }) {
+  const questions = useQuestions(ownData?.key);
+  const { saved, isSaved, toggle } = useSavedQueries(ownData?.key);
   const { history, selected, pendingQuestion, error } = questions;
   const isLoading = pendingQuestion !== null;
   const isEmpty = !selected && !isLoading && !error;
@@ -56,12 +57,12 @@ function WorkspacePage({ upload, sourcePicker }) {
           <QuestionForm
             onAsk={questions.ask}
             isLoading={isLoading}
-            placeholder={upload ? "Ask anything about your file" : undefined}
+            placeholder={ownData ? "Ask anything about your data" : undefined}
           />
 
           {/* aria-live tells screen readers when the answer arrives. */}
           <div aria-live="polite" className="mt-10">
-            {isEmpty && <SuggestedQuestions onAsk={questions.ask} upload={upload} />}
+            {isEmpty && <SuggestedQuestions onAsk={questions.ask} ownData={ownData} />}
             {isLoading && (
               <LoadingMessage question={pendingQuestion} onCancel={questions.cancel} />
             )}
@@ -94,9 +95,9 @@ function WorkspacePage({ upload, sourcePicker }) {
           selectedId={selected?.id}
           onSelect={questions.select}
           onClear={questions.clearHistory}
-          isStored={!upload}
+          isStored={!ownData}
         />
-        <DatabasePanel upload={upload} />
+        <DatabasePanel ownData={ownData} />
       </aside>
     </div>
   );

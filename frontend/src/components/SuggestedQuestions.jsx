@@ -13,16 +13,16 @@ const STARTERS = [
   "How many orders were paid with each payment method?",
 ];
 
-export default function SuggestedQuestions({ onAsk, upload }) {
+export default function SuggestedQuestions({ onAsk, ownData }) {
   const [questions, setQuestions] = useState(() =>
-    upload ? makeStarters(upload.tables) : STARTERS,
+    ownData ? makeStarters(ownData.tables) : STARTERS,
   );
   const [status, setStatus] = useState("ready"); // ready, loading or an error message
 
   async function handleSuggest() {
     setStatus("loading");
     try {
-      setQuestions((await getSuggestions(upload?.key)).questions);
+      setQuestions((await getSuggestions(ownData?.key)).questions);
       setStatus("ready");
     } catch (error) {
       setStatus(error.message);

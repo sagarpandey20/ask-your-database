@@ -12,7 +12,7 @@ const MAX_ATTEMPTS = 15;
  * The free server sleeps when nobody uses it and needs about a minute to wake
  * up, so we try again a few times. This also wakes it before the first question.
  */
-export function useSchema(uploadKey) {
+export function useSchema(dataKey) {
   const [tables, setTables] = useState(null);
   const [error, setError] = useState(null);
   const [isWaking, setIsWaking] = useState(false);
@@ -24,10 +24,10 @@ export function useSchema(uploadKey) {
 
     async function load(attempt) {
       try {
-        setTables((await getSchema(controller.signal, uploadKey)).tables);
+        setTables((await getSchema(controller.signal, dataKey)).tables);
       } catch (problem) {
         if (problem.name === "AbortError") return;
-        // 404: the uploaded file was deleted, so trying again cannot help.
+        // 404: the visitor's own data was removed, so trying again cannot help.
         if (attempt === MAX_ATTEMPTS || problem.status === 404) {
           setError(problem.message);
           return;
@@ -43,7 +43,7 @@ export function useSchema(uploadKey) {
       clearTimeout(slowTimer);
       clearTimeout(retryTimer);
     };
-  }, [uploadKey]);
+  }, [dataKey]);
 
   return { tables, error, isWaking };
 }

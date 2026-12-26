@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     max_rows: int = 200
     max_questions_per_minute: int = 10  # For each visitor.
     max_total_questions_per_minute: int = 30  # For all visitors together.
+    # Only for your own computer, to connect to a database that runs there. On the
+    # internet this must stay False: see connections.py.
+    allow_private_databases: bool = False
     # If False, query results never leave this server and no explanation is written.
     share_results_with_llm: bool = True
 

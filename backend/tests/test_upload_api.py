@@ -141,7 +141,7 @@ def test_attacks_on_uploads_are_refused(client: TestClient, headers: dict, sql: 
 def test_wrong_key_gives_404_and_never_the_sample_store(client: TestClient) -> None:
     response = client.get("/api/schema", headers={"X-Upload-Key": "wrong"})
     assert response.status_code == 404
-    assert "upload it again" in response.json()["detail"]
+    assert "upload or connect it again" in response.json()["detail"]
 
 
 def test_file_can_be_deleted(client: TestClient, headers: dict) -> None:

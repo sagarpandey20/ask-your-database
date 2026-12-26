@@ -2,7 +2,7 @@
 
 from typing import Annotated, Any
 
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, SecretStr, StringConstraints
 
 from app.sql_validator import MAX_SQL_LENGTH
 
@@ -69,6 +69,18 @@ class SqlRequest(BaseModel):
 class UploadResponse(BaseModel):
     key: str  # A secret. Whoever has it can ask questions about the file.
     file_name: str
+    uses_rupees: bool
+    tables: list[TableInfo]
+
+
+class ConnectionRequest(BaseModel):
+    # SecretStr is printed as ****, so the password cannot end up in a log by accident.
+    address: SecretStr = Field(min_length=1, max_length=2000)
+
+
+class ConnectionResponse(BaseModel):
+    key: str  # A secret. Whoever has it can ask questions about the database.
+    database_name: str
     uses_rupees: bool
     tables: list[TableInfo]
 

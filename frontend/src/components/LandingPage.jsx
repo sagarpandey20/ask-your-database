@@ -36,8 +36,8 @@ export default function LandingPage() {
             Ask a question. See the SQL. Get the answer.
           </h1>
           <p className="mt-6 max-w-xl text-lg text-muted">
-            Explore a sample store’s sales, or upload your own CSV or Excel file. You do not
-            need to know SQL.
+            Explore a sample store’s sales, upload your own CSV or Excel file, or connect a
+            PostgreSQL database. You do not need to know SQL.
           </p>
           <a
             href="#ask"

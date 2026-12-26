@@ -12,30 +12,30 @@ export class ApiError extends Error {
 
 /**
  * previous is the answer that a follow-up refers to: { question, sql }.
- * uploadKey opens the visitor's own file. Without it, the sample store is used.
+ * dataKey opens the visitor's own file or database. Without it, the sample store is used.
  */
-export function askQuestion(question, previous, signal, uploadKey) {
-  return post("/api/query", { question, previous }, signal, uploadKey);
+export function askQuestion(question, previous, signal, dataKey) {
+  return post("/api/query", { question, previous }, signal, dataKey);
 }
 
 /** Runs edited or saved SQL. The backend checks it, and no AI is used. */
-export function runSql(question, sql, signal, uploadKey) {
-  return post("/api/sql", { question, sql }, signal, uploadKey);
+export function runSql(question, sql, signal, dataKey) {
+  return post("/api/sql", { question, sql }, signal, dataKey);
 }
 
-export function getSuggestions(uploadKey) {
-  return post("/api/suggestions", {}, undefined, uploadKey);
+export function getSuggestions(dataKey) {
+  return post("/api/suggestions", {}, undefined, dataKey);
 }
 
-export function getSchema(signal, uploadKey) {
-  return request("/api/schema", { signal, headers: getKeyHeader(uploadKey) });
+export function getSchema(signal, dataKey) {
+  return request("/api/schema", { signal, headers: getKeyHeader(dataKey) });
 }
 
-export function uploadFile(file) {
+export async function uploadFile(file) {
   if (file.size > MAX_FILE_BYTES) {
-    return Promise.reject(new ApiError("The file is too large. The limit is 4 MB."));
+    throw new ApiError("The file is too large. The limit is 4 MB.");
   }
-  return request("/api/uploads", {
+  const { file_name: name, ...data } = await request("/api/uploads", {
     method: "POST",
     headers: {
       "Content-Type": "application/octet-stream",
@@ -43,23 +43,29 @@ export function uploadFile(file) {
     },
     body: file,
   });
+  return { kind: "file", name, ...data };
 }
 
-export function deleteUpload(uploadKey) {
-  return fetch(`${API_URL}/api/uploads`, {
-    method: "DELETE",
-    headers: getKeyHeader(uploadKey),
-  });
+/** The address contains a password, so it is sent in the body and not in the URL. */
+export async function connectDatabase(address) {
+  const { database_name: name, ...data } = await post("/api/connections", { address });
+  return { kind: "database", name, ...data };
 }
 
-function getKeyHeader(uploadKey) {
-  return uploadKey ? { "X-Upload-Key": uploadKey } : {};
+/** Deletes a file, or disconnects a database. */
+export function removeOwnData({ kind, key }) {
+  const path = kind === "file" ? "/api/uploads" : "/api/connections";
+  return fetch(API_URL + path, { method: "DELETE", headers: getKeyHeader(key) });
 }
 
-function post(path, body, signal, uploadKey) {
+function getKeyHeader(dataKey) {
+  return dataKey ? { "X-Upload-Key": dataKey } : {};
+}
+
+function post(path, body, signal, dataKey) {
   return request(path, {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...getKeyHeader(uploadKey) },
+    headers: { "Content-Type": "application/json", ...getKeyHeader(dataKey) },
     body: JSON.stringify(body),
     signal,
   });

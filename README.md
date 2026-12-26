@@ -12,6 +12,7 @@ Ask questions about a database in plain English. The app writes the SQL, checks 
 
 - Turns English questions into PostgreSQL queries, using the real database schema
 - Answers questions about your own CSV or Excel file, which is deleted after a short time
+- Connects to your own PostgreSQL database, in read-only mode and without saving the password
 - Always shows the SQL, which you can edit and run again
 - Picks a suitable chart, or a table when no chart fits
 - Understands follow-up questions, such as "only in Pune"
@@ -41,12 +42,14 @@ The AI is treated as untrusted. A query must pass two independent checks:
 
 Each uploaded file becomes its own temporary SQLite database, so a query about one file cannot reach another. SQLite itself refuses everything except reading.
 
+When a visitor connects their own database, private network addresses are refused and every transaction is read-only, even for an administrator.
+
 There are also limits on query time, rows and questions per minute. See [docs/SECURITY.md](docs/SECURITY.md) for the threats and the known limits.
 
 ## Testing
 
-- **228 backend tests** with a real PostgreSQL database and a fake AI, including attacks that assume the AI has been completely tricked
-- **33 website tests**
+- **273 backend tests** with a real PostgreSQL database and a fake AI, including attacks that assume the AI has been completely tricked
+- **36 website tests**
 - **AI evaluation:** 15 questions with hand-written correct queries. `gemini-3.5-flash-lite` answered all 15 correctly in one run on 26 December 2026. This is a small set of clear questions, so it is not a general accuracy claim.
 
 Backend and website tests run on every push. See [docs/TESTING.md](docs/TESTING.md).
@@ -104,6 +107,6 @@ Open http://localhost:5173.
 ## Limits and next steps
 
 - The AI can misunderstand a question and write a safe query that answers something else. That is why the SQL is always shown.
-- Uploads are limited to 4 MB and disappear when the free server restarts. Connecting a live PostgreSQL database is the next step.
+- Uploads are limited to 4 MB. Files and connections disappear when the free server restarts.
 - The sample data is dated relative to the day it was loaded, so `seed.sql` has to be run again from time to time.
-- The evaluation only covers the sample store, not uploaded files, and needs harder and more ambiguous questions.
+- The evaluation only covers the sample store, not visitors' own data, and needs harder and more ambiguous questions.

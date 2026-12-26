@@ -1,7 +1,7 @@
 """One shape for everything that can be asked questions.
 
-query_service does not know whether the data is in PostgreSQL or in an uploaded
-file. It only uses these methods, so a new kind of source needs no changes there.
+query_service does not know whether the data is in the sample store, in an uploaded file
+or in a visitor's own database. It only uses these methods, so a new kind of source needs no changes there.
 """
 
 from dataclasses import dataclass

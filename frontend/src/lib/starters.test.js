@@ -34,3 +34,16 @@ test("the rupee sign is left out when the currency is unknown", () => {
   showRupees(true);
   assert.equal(formatShort(723173, "total_revenue"), "₹7.2L");
 });
+
+test("several tables each get a few questions, also with PostgreSQL types", () => {
+  const products = {
+    name: "products",
+    columns: [{ name: "price", type: "NUMERIC(10, 2)" }, { name: "title", type: "VARCHAR(80)" }],
+  };
+  assert.deepEqual(makeStarters([products, ORDERS]), [
+    "Which 5 rows have the highest price?",
+    "What is the average price?",
+    "What is the total sales for each city?",
+    "Show the total sales by month",
+  ]);
+});

@@ -3,8 +3,8 @@ import { useState } from "react";
 import { loadList, SAVED, saveList } from "../lib/storage.js";
 
 /** Queries the user chose to keep. Two queries are the same if their SQL is. */
-export function useSavedQueries(uploadKey) {
-  const list = uploadKey ? null : SAVED; // Queries about an upload are not stored.
+export function useSavedQueries(dataKey) {
+  const list = dataKey ? null : SAVED; // Queries about own data are not stored.
   const [saved, setSaved] = useState(() => loadList(list));
 
   const isSaved = (sql) => saved.some((query) => query.sql === sql);

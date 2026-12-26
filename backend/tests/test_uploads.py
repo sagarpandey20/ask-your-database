@@ -9,9 +9,10 @@ import pytest
 
 from app import uploads
 from app.query_runner import QueryFailedError, QueryTimeoutError
+from app.temporary_store import DataLimitError, DataMissingError
 from app.uploads import (
     MAX_AGE_SECONDS, MAX_IDLE_SECONDS, MAX_UPLOADS, MAX_UPLOADS_PER_VISITOR, UploadedData,
-    UploadLimitError, UploadMissingError, UploadStore,
+    UploadStore,
 )
 
 CSV = b"""City,Status,Amount,Order date
@@ -107,7 +108,7 @@ def test_ai_is_told_the_possible_values(store: UploadStore) -> None:
 def test_only_the_right_key_opens_an_upload(store: UploadStore) -> None:
     key, upload = store.add("orders.csv", CSV, "visitor")
     assert store.get(key) is upload
-    with pytest.raises(UploadMissingError):
+    with pytest.raises(DataMissingError):
         store.get(key + "x")
 
 
@@ -116,7 +117,7 @@ def test_deleted_file_is_really_gone(store: UploadStore) -> None:
     assert upload.path.exists()
     store.delete(key)
     assert not upload.path.exists()
-    with pytest.raises(UploadMissingError):
+    with pytest.raises(DataMissingError):
         store.get(key)
 
 
@@ -141,7 +142,7 @@ def test_file_is_deleted_after_a_day_even_if_it_is_used() -> None:
     while now <= MAX_AGE_SECONDS:
         store.get(key)
         now += MAX_IDLE_SECONDS / 2
-    with pytest.raises(UploadMissingError):
+    with pytest.raises(DataMissingError):
         store.get(key)
 
 
@@ -149,16 +150,16 @@ def test_number_of_files_is_limited() -> None:
     store = UploadStore()
     for _ in range(MAX_UPLOADS_PER_VISITOR):
         store.add("orders.csv", CSV, "visitor")
-    with pytest.raises(UploadLimitError, match="Remove one"):
+    with pytest.raises(DataLimitError, match="Remove one"):
         store.add("orders.csv", CSV, "visitor")
 
     for number in range(MAX_UPLOADS - MAX_UPLOADS_PER_VISITOR):
         store.add("orders.csv", CSV, f"visitor {number}")
-    with pytest.raises(UploadLimitError, match="full"):
+    with pytest.raises(DataLimitError, match="full"):
         store.add("orders.csv", CSV, "one more")
 
 
 def test_damaged_file_leaves_nothing_behind(store: UploadStore) -> None:
     with pytest.raises(ValueError):
         store.add("a.xlsx", b"not excel", "visitor")
-    assert store._uploads == {}
+    assert len(store) == 0

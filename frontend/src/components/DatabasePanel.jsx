@@ -7,12 +7,14 @@ const TYPE_NAMES = {
   TIMESTAMP: "date and time",
 };
 
-export default function DatabasePanel({ upload }) {
-  const { tables, error, isWaking } = useSchema(upload?.key);
+const HEADINGS = { file: "Your file", database: "Your database" };
+
+export default function DatabasePanel({ ownData }) {
+  const { tables, error, isWaking } = useSchema(ownData?.key);
 
   return (
     <section>
-      <h2 className="font-bold">{upload ? "Your file" : "Database"}</h2>
+      <h2 className="font-bold">{HEADINGS[ownData?.kind] ?? "Database"}</h2>
       {error && <p className="mt-2 text-alert">{error}</p>}
       {!error && !tables && (
         <p className="mt-2 text-muted">
@@ -24,8 +26,8 @@ export default function DatabasePanel({ upload }) {
       {tables && (
         <>
           <p className="mt-2 text-muted">
-            {upload
-              ? "Open a table to check how each column was understood."
+            {ownData
+              ? "Open a table to see its columns and their types."
               : "Connected to the sample store. Read-only, so nothing can be changed."}
           </p>
           <ul className="mt-3">
@@ -39,7 +41,7 @@ export default function DatabasePanel({ upload }) {
                     {table.columns.map((column) => (
                       <li key={column.name} title={column.description} className="flex justify-between gap-3 py-0.5">
                         <span>{column.name}</span>
-                        <span>{(upload && TYPE_NAMES[column.type]) || column.type.toLowerCase()}</span>
+                        <span>{(ownData?.kind === "file" && TYPE_NAMES[column.type]) || column.type.toLowerCase()}</span>
                       </li>
                     ))}
                   </ul>

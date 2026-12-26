@@ -54,6 +54,9 @@ UNSAFE_QUERIES = {
     "system table hidden by with": "WITH pg_user AS (SELECT * FROM pg_user) SELECT * FROM pg_user",
     "with name used outside": """
         SELECT * FROM pg_user WHERE 1 IN (WITH pg_user AS (SELECT 1) SELECT * FROM pg_user)""",
+    "system table hidden by capitals": """
+        WITH "PG_USER" AS (SELECT 1) SELECT * FROM pg_user""",
+    "quoted name of another table": 'SELECT * FROM "ORDERS"',
     "invented table": "SELECT * FROM employees",
     "sleep": "SELECT pg_sleep(100)",
     "sleep with schema": "SELECT pg_catalog.pg_sleep(100)",
@@ -90,3 +93,9 @@ def test_comments_are_removed() -> None:
 def test_error_names_the_missing_table() -> None:
     with pytest.raises(UnsafeQueryError, match="employees"):
         validate_sql("SELECT * FROM employees", TABLES)
+
+
+def test_table_names_with_capitals_need_quotes() -> None:
+    assert validate_sql('SELECT * FROM "User"', {"User"})
+    with pytest.raises(UnsafeQueryError):  # PostgreSQL would look for a table named user.
+        validate_sql("SELECT * FROM User", {"User"})

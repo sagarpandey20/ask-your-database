@@ -26,6 +26,14 @@ const UPLOAD = {
   tables: [{ name: "my_sales", columns: [{ name: "amount", type: "INTEGER" }], rules: [] }],
 };
 
+const CONNECTION = {
+  key: "db.secret-key",
+  database_name: "my_shop",
+  uses_rupees: false,
+  tables: [{ name: "users", columns: [{ name: "city", type: "TEXT" }], rules: [] }],
+};
+const ADDRESS = "postgresql://me:my-password@db.example.com/my_shop";
+
 let replies; // What the pretend backend answers, for each address.
 
 const reply = (status, body) => () =>
@@ -51,6 +59,7 @@ beforeEach(() => {
 
   replies = {
     "/api/uploads": reply(201, UPLOAD),
+    "/api/connections": reply(201, CONNECTION),
     "/api/schema": reply(200, { tables: [{ name: "orders", columns: [] }] }),
     "/api/query": reply(200, ANSWER),
   };
@@ -170,10 +179,43 @@ test("a file that cannot be used is explained, and the sample store stays", asyn
 
 test("deleting the file goes back to the sample store", async () => {
   const user = await chooseFile();
-  await user.click(await screen.findByRole("button", { name: "Delete file and use sample" }));
+  await user.click(await screen.findByRole("button", { name: "Delete file" }));
   expect(await screen.findByText("the sample store")).toBeTruthy();
   expect(fetch).toHaveBeenCalledWith(
     "/api/uploads",
     expect.objectContaining({ method: "DELETE" }),
   );
+});
+
+async function connect() {
+  const user = userEvent.setup();
+  render(<Workspace />);
+  await user.click(screen.getByRole("button", { name: "Connect a database" }));
+  await user.type(screen.getByLabelText("PostgreSQL connection address"), ADDRESS);
+  await user.click(screen.getByRole("button", { name: "Connect" }));
+  return user;
+}
+
+test("connecting a database never stores the password in the browser", async () => {
+  const setItem = vi.spyOn(sessionStorage, "setItem");
+  const user = await connect();
+  expect(await screen.findByText("my_shop")).toBeTruthy();
+  expect(screen.queryByLabelText("PostgreSQL connection address")).toBeNull();
+
+  expect(setItem).toHaveBeenCalled();
+  expect(JSON.stringify(setItem.mock.calls)).not.toContain("my-password");
+
+  await user.click(screen.getByRole("button", { name: "Disconnect" }));
+  expect(await screen.findByText("the sample store")).toBeTruthy();
+  expect(fetch).toHaveBeenCalledWith(
+    "/api/connections",
+    expect.objectContaining({ method: "DELETE", headers: { "X-Upload-Key": "db.secret-key" } }),
+  );
+});
+
+test("a failed connection is explained, and the address can be corrected", async () => {
+  replies["/api/connections"] = reply(422, { detail: "The user name or password is wrong." });
+  await connect();
+  expect(await screen.findByText("The user name or password is wrong.")).toBeTruthy();
+  expect(screen.getByLabelText("PostgreSQL connection address").value).toBe(ADDRESS);
 });

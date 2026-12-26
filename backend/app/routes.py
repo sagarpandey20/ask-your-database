@@ -6,17 +6,19 @@ from urllib.parse import unquote
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Request, Response
 from sqlalchemy import Engine
 
-from app import query_service, suggestion_service
+from app import connections, query_service, suggestion_service
 from app.api_models import (
-    DatabaseSchema, HealthResponse, QueryRequest, QueryResponse, SqlRequest,
+    ConnectionRequest, ConnectionResponse, DatabaseSchema, HealthResponse, QueryRequest, QueryResponse, SqlRequest,
     SuggestionsResponse, TableInfo, UploadResponse,
 )
 from app.config import Settings, get_settings
+from app.connections import ConnectedDatabase, get_connection_store
 from app.data_source import DataSource, PostgresSource
 from app.database import check_connection, get_engine
 from app.file_reader import MAX_FILE_BYTES
 from app.llm_client import LLMClient, get_llm_client
 from app.rate_limiter import RateLimiter, get_rate_limiter
+from app.temporary_store import TemporaryStore
 from app.uploads import UploadStore, get_upload_store
 
 
@@ -33,8 +35,11 @@ LLMDependency = Annotated[LLMClient, Depends(get_llm_client)]
 SettingsDependency = Annotated[Settings, Depends(get_settings)]
 RateLimiterDependency = Annotated[RateLimiter, Depends(get_rate_limiter)]
 UploadStoreDependency = Annotated[UploadStore, Depends(get_upload_store)]
+ConnectionStoreDependency = Annotated[
+    TemporaryStore[ConnectedDatabase], Depends(get_connection_store)
+]
 
-# The key is sent in a header, because addresses are often written to log files.
+# Opens the visitor's own file or database. The key is sent in a header, because addresses are often written to log files.
 UploadKey = Annotated[str | None, Header(alias="X-Upload-Key", max_length=100)]
 
 # Only simple lowercase names are accepted. Anything else gets a 422 error.
@@ -42,10 +47,15 @@ TableName = Annotated[str, Path(pattern=r"^[a-z_][a-z0-9_]*$", max_length=63)]
 
 
 def get_data_source(
-    engine: EngineDependency, uploads: UploadStoreDependency, key: UploadKey = None
+    engine: EngineDependency,
+    uploads: UploadStoreDependency,
+    databases: ConnectionStoreDependency,
+    key: UploadKey = None,
 ) -> DataSource:
-    """The visitor's own file if they send its key, otherwise the sample store."""
-    return uploads.get(key) if key else PostgresSource(engine)
+    """The visitor's own data if they send its key, otherwise the sample store."""
+    if not key:
+        return PostgresSource(engine)
+    return databases.get(key) if key.startswith(connections.KEY_PREFIX) else uploads.get(key)
 
 
 SourceDependency = Annotated[DataSource, Depends(get_data_source)]
@@ -67,14 +77,17 @@ def limit_questions(request: Request, limiter: RateLimiterDependency) -> None:
 
 
 @router.get("/live")
-def live(uploads: UploadStoreDependency) -> dict[str, str]:
+def live(
+    uploads: UploadStoreDependency, databases: ConnectionStoreDependency
+) -> dict[str, str]:
     """Check only that the server is running.
 
     The host calls this often. It must not touch the database, because that would
     keep the free database awake and use up its monthly hours. It is a good moment
-    to delete old uploads.
+    to forget old files and passwords.
     """
     uploads.remove_expired()
+    databases.remove_expired()
     return {"status": "ok"}
 
 
@@ -166,3 +179,30 @@ def delete_upload(uploads: UploadStoreDependency, key: UploadKey = None) -> None
     """Delete the file now, instead of waiting until it expires."""
     if key:
         uploads.delete(key)
+
+
+@router.post("/connections", dependencies=[Depends(limit_questions)], status_code=201)
+def connect_database(
+    request: Request,
+    body: ConnectionRequest,
+    databases: ConnectionStoreDependency,
+    settings: SettingsDependency,
+) -> ConnectionResponse:
+    """Connect to the visitor's own PostgreSQL database and return a secret key."""
+    visitor = get_visitor(request)
+    databases.check_space(visitor)
+    address = connections.parse_address(body.address.get_secret_value())
+    database = connections.open_database(address, settings.allow_private_databases)
+    return ConnectionResponse(
+        key=databases.add(database, visitor),
+        database_name=database.name,
+        uses_rupees=database.uses_rupees,
+        tables=database.schema.tables,
+    )
+
+
+@router.delete("/connections", status_code=204)
+def disconnect_database(databases: ConnectionStoreDependency, key: UploadKey = None) -> None:
+    """Forget the password now, instead of waiting until it expires."""
+    if key:
+        databases.delete(key)

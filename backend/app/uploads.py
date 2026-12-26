@@ -5,7 +5,6 @@ way. A separate file for each upload also means that one visitor's query has no
 way to reach another visitor's data: it is simply not in the same database.
 """
 
-import hashlib
 import math
 import secrets
 import sqlite3
@@ -16,17 +15,18 @@ from contextlib import closing
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from threading import Lock, Semaphore
+from threading import Semaphore
 from typing import Any
 
 from app.api_models import ColumnInfo, DatabaseSchema, TableInfo
 from app.file_reader import ParsedTable, read_file
 from app.query_runner import QueryFailedError, QueryResult, QueryTimeoutError
+from app.temporary_store import TemporaryStore
 
 MAX_IDLE_SECONDS = 2 * 60 * 60
 MAX_AGE_SECONDS = 24 * 60 * 60
 MAX_UPLOADS = 20  # For everyone together. The free server has little memory and disk.
-MAX_UPLOADS_PER_VISITOR = 3
+MAX_UPLOADS_PER_VISITOR = 5  # People in one college can share an address.
 
 QUERY_SECONDS = 5
 MAX_VALUE_BYTES = 1_000_000  # Stops a query from building one enormous text.
@@ -42,14 +42,6 @@ ALLOWED_ACTIONS = {
 FORBIDDEN_FUNCTIONS = {"load_extension", "fts3_tokenizer"}
 
 
-class UploadMissingError(Exception):
-    """There is no upload with this key, or it was already deleted."""
-
-
-class UploadLimitError(Exception):
-    """There is no room for another file. The message is safe to show to the user."""
-
-
 @dataclass
 class UploadedData:
     """One uploaded file. It has the same methods as PostgresSource."""
@@ -57,9 +49,6 @@ class UploadedData:
     path: Path
     schema: DatabaseSchema
     uses_rupees: bool
-    visitor: str
-    created_at: float
-    used_at: float
 
     dialect = "sqlite"
 
@@ -96,92 +85,52 @@ class UploadedData:
 
 
 class UploadStore:
-    """Remembers the uploads and deletes the old ones."""
+    """Turns files into databases and deletes them when they are no longer needed."""
 
     def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
-        self._clock = clock
-        self._uploads: dict[str, UploadedData] = {}
-        self._lock = Lock()  # Protects the dictionary above.
+        self._uploads: TemporaryStore[UploadedData] = TemporaryStore(
+            close=lambda upload: upload.path.unlink(missing_ok=True),
+            max_items=MAX_UPLOADS,
+            max_per_visitor=MAX_UPLOADS_PER_VISITOR,
+            max_idle_seconds=MAX_IDLE_SECONDS,
+            max_age_seconds=MAX_AGE_SECONDS,
+            clock=clock,
+        )
+        self.get = self._uploads.get
+        self.delete = self._uploads.delete
+        self.remove_expired = self._uploads.remove_expired
         self._reading = Semaphore(1)  # Reading a file needs memory, so one at a time.
         # Python deletes this folder when the server stops.
         self._folder = tempfile.TemporaryDirectory(prefix="ask-your-database-")
+
+    def __len__(self) -> int:
+        return len(self._uploads)
 
     def add(
         self, file_name: str, content: bytes, visitor: str, list_values: bool = True
     ) -> tuple[str, UploadedData]:
         """Store a file. Returns the secret key that is needed to use it."""
         with self._reading:
-            self._check_space(visitor)
+            self._uploads.check_space(visitor)  # Before the hard work of reading.
             tables = read_file(file_name, content)
             path = Path(self._folder.name) / f"{secrets.token_hex(16)}.db"
             try:
                 _write_database(path, tables)
+                upload = UploadedData(
+                    path=path,
+                    schema=DatabaseSchema(tables=[_describe(t, list_values) for t in tables]),
+                    uses_rupees=any(table.uses_rupees for table in tables),
+                )
+                return self._uploads.add(upload, visitor), upload
             except BaseException:
                 path.unlink(missing_ok=True)
                 raise
-
-            now = self._clock()
-            upload = UploadedData(
-                path=path,
-                schema=DatabaseSchema(tables=[_describe(t, list_values) for t in tables]),
-                uses_rupees=any(table.uses_rupees for table in tables),
-                visitor=visitor,
-                created_at=now,
-                used_at=now,
-            )
-            key = secrets.token_urlsafe(32)
-            with self._lock:
-                self._uploads[_hash(key)] = upload
-            return key, upload
-
-    def get(self, key: str) -> UploadedData:
-        self.remove_expired()
-        with self._lock:
-            upload = self._uploads.get(_hash(key))
-            if upload is None:
-                raise UploadMissingError
-            upload.used_at = self._clock()
-            return upload
-
-    def delete(self, key: str) -> None:
-        with self._lock:
-            upload = self._uploads.pop(_hash(key), None)
-        if upload is not None:
-            upload.path.unlink(missing_ok=True)
-
-    def remove_expired(self) -> None:
-        now = self._clock()
-        with self._lock:
-            expired = [
-                name for name, upload in self._uploads.items()
-                if now - upload.used_at > MAX_IDLE_SECONDS
-                or now - upload.created_at > MAX_AGE_SECONDS
-            ]
-            removed = [self._uploads.pop(name) for name in expired]
-        for upload in removed:
-            upload.path.unlink(missing_ok=True)
-
-    def _check_space(self, visitor: str) -> None:
-        self.remove_expired()
-        with self._lock:
-            uploads = list(self._uploads.values())
-        if sum(upload.visitor == visitor for upload in uploads) >= MAX_UPLOADS_PER_VISITOR:
-            raise UploadLimitError(
-                f"You already have {MAX_UPLOADS_PER_VISITOR} files here. Remove one first."
-            )
-        if len(uploads) >= MAX_UPLOADS:
-            raise UploadLimitError("The free server is full right now. Please try again later.")
 
 
 @lru_cache
 def get_upload_store() -> UploadStore:
     """Create one store for the whole application."""
     return UploadStore()
-
-
-def _hash(key: str) -> str:
-    """We only keep a fingerprint of the key, in the same way as with passwords."""
-    return hashlib.sha256(key.encode()).hexdigest()
 
 
 def _write_database(path: Path, tables: list[ParsedTable]) -> None:

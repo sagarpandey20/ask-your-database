@@ -16,6 +16,8 @@ from typing import Any
 
 from openpyxl import load_workbook
 
+from app.sql_words import SQL_WORDS
+
 MAX_FILE_BYTES = 4 * 1024 * 1024
 MAX_UNZIPPED_BYTES = 40 * 1024 * 1024
 MAX_ROWS = 50_000
@@ -35,17 +37,6 @@ DATE_FORMATS = (
     "%d-%b-%Y", "%d %b %Y", "%d %B %Y", "%b %d, %Y", "%B %d, %Y", "%d-%m-%y", "%d/%m/%y",
 )
 TIME_FORMATS = ("", " %H:%M", " %H:%M:%S", "T%H:%M:%S", " %I:%M %p", " %I:%M:%S %p")
-
-# Words with a special meaning in SQL would need quotes, so they get a suffix.
-SQL_WORDS = set("""
-    all alter and any as asc between by case cast check column commit constraint create
-    cross current current_date current_time current_timestamp default delete desc distinct
-    drop else end escape except exists filter following for foreign from full group having
-    if in index inner insert intersect into is isnull join key left like limit natural not
-    notnull null offset on or order outer over partition preceding primary range recursive
-    references right row rows select set table then to transaction trigger true false union
-    unique update using values view when where window with
-""".split())
 
 
 class FileError(ValueError):

@@ -18,7 +18,7 @@ export default function HistoryList({ history, selectedId, onSelect, onClear, is
         <p className="mt-2 text-muted">
           {isStored
             ? "Answers you get are saved here, in this browser."
-            : "Answers about your file stay here until you refresh or leave the page."}
+            : "Answers about your data stay here until you refresh or leave the page."}
         </p>
       ) : (
         <ul className="mt-2 -mx-3 max-h-80 overflow-y-auto">

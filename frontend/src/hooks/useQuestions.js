@@ -7,10 +7,10 @@ import { HISTORY, loadList, saveList } from "../lib/storage.js";
  * Everything the page remembers about questions.
  *
  * Keeping it here means the components only have to display things.
- * Answers about an uploaded file are private, so they are not stored in the browser.
+ * Answers about a visitor's own data are private, so they are not stored in the browser.
  */
-export function useQuestions(uploadKey) {
-  const list = uploadKey ? null : HISTORY;
+export function useQuestions(dataKey) {
+  const list = dataKey ? null : HISTORY;
   const [history, setHistory] = useState(() => loadList(list));
   const [selectedId, setSelectedId] = useState(null);
   const [pendingQuestion, setPendingQuestion] = useState(null);
@@ -52,20 +52,20 @@ export function useQuestions(uploadKey) {
 
   /** previous is only given for a follow-up question. */
   function ask(question, previous) {
-    return sendWithLoading(question, (signal) => askQuestion(question, previous, signal, uploadKey), {
+    return sendWithLoading(question, (signal) => askQuestion(question, previous, signal, dataKey), {
       previous,
     });
   }
 
   function runSaved({ question, sql }) {
-    return sendWithLoading(question, (signal) => runSql(question, sql, signal, uploadKey), {
+    return sendWithLoading(question, (signal) => runSql(question, sql, signal, dataKey), {
       source: "saved",
     });
   }
 
   /** Errors are passed on, so that the editor can show them beside the SQL. */
   function runEdited(question, sql) {
-    return send((signal) => runSql(question, sql, signal, uploadKey), { source: "edited" });
+    return send((signal) => runSql(question, sql, signal, dataKey), { source: "edited" });
   }
 
   function cancel() {
